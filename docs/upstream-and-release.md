@@ -59,9 +59,24 @@ git push -u origin HEAD
 ## 3. 独自リリース運用（署名鍵・Windows 単体リリース）
 
 > [!NOTE]
-> `release/signing-key.pub` は**独自 Ed25519 公開鍵へ移行済み**です。対応する秘密鍵はリポジトリ外の `~/.config/vana-client-release/signing.pem`（パーミッション `600`）で保管し、絶対にコミットしないでください（紛失すると既存クライアントの自動アップデートができなくなるため、安全な場所へのバックアップを推奨します）。
+> `release/signing-key.pub` は**独自 Ed25519 公開鍵へ移行済み**です。対応する秘密鍵はリポジトリ外の `~/.config/vana-client-release/signing.pem`（パーミッション `600`）で保管し、絶対にコミットしないでください（紛失すると既存クライアントの自動アップデートができなくなるため、安全な場所へのバックアップを推奨します）。また、CI 自動リリース用に GitHub Repository Secret `RELEASE_SIGNING_KEY` にも同じ秘密鍵を登録済みです。
 
-### Windows 版のみのリリース手順
+### タグ push による Windows 版自動リリース（推奨）
+
+バージョン更新（`crates/vana-client/Cargo.toml` および `Cargo.lock`）を `master` へマージした後、`v<VERSION>` タグを push するだけで `.github/workflows/release-windows.yml` が自動実行されます。
+
+```bash
+git checkout master
+git pull origin master
+git tag v<VERSION>
+git push origin v<VERSION>
+```
+
+- **ジョブ構成**: 秘密鍵・書き込み権限を持たない `build-windows`（`windows-latest`）でビルド・VC++ 非依存検証を行い、成功後に `publish`（`ubuntu-24.04` / `environment: release`）が `RELEASE_SIGNING_KEY` で Ed25519 署名・自己検証し、`--latest` 付きで GitHub Release を公開します。
+- `pull_request` トリガーには紐付けていないため、PR から秘密鍵へアクセスされる経路はありません。承認フローを入れたい場合は GitHub の `Settings > Environments > release` で Required reviewers やタグ制限を追加できます。
+- 手元の `~/.config/vana-client-release/signing.pem` のバックアップは引き続き安全に保管してください。
+
+### 手動（ローカル署名）で Windows 版のみをリリースする場合
 
 1. **バージョン更新コミットを `master` へ反映する**（`crates/vana-client/Cargo.toml` と `Cargo.lock`）。
 2. **GitHub Actions から Windows バイナリのみを取得する**
