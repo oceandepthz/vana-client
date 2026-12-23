@@ -4,7 +4,7 @@
 //! `vana-client msgshift-gen` regenerates it by matching LSB IDs.lua comments against the DAT text.
 
 use super::DatIndex;
-use super::dialog::{Dialog, file_id};
+use super::dialog::{Dialog, en_file_id, file_id};
 use anyhow::{Context, Result};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -65,13 +65,22 @@ impl MsgShift {
         MsgShift { zones, checked: Default::default() }
     }
 
+    fn matches_md5(index: &DatIndex, zone: u16, md5: &str) -> bool {
+        let en = en_file_id(zone);
+        if index.read(en).is_ok_and(|d| md5_8(&d) == md5) {
+            return true;
+        }
+        let cur = file_id(zone);
+        cur != en && index.read(cur).is_ok_and(|d| md5_8(&d) == md5)
+    }
+
     /// Whether `zone` has a mapping made from this install's dialogue file; hashed on first ask, not all at login.
     pub fn installed(&self, index: &DatIndex, zone: u16) -> bool {
         let Some(s) = self.zones.get(&zone) else { return false };
         if let Some(ok) = self.checked.lock().ok().and_then(|c| c.get(&zone).copied()) {
             return ok;
         }
-        let ok = index.read(file_id(zone)).is_ok_and(|d| md5_8(&d) == s.md5);
+        let ok = Self::matches_md5(index, zone, &s.md5);
         if let Ok(mut c) = self.checked.lock() {
             c.insert(zone, ok);
         }
@@ -80,7 +89,7 @@ impl MsgShift {
 
     /// Keeps only zones whose dialogue file matches the install.
     pub fn verified(mut self, index: &DatIndex) -> MsgShift {
-        self.zones.retain(|&z, s| index.read(file_id(z)).is_ok_and(|d| md5_8(&d) == s.md5));
+        self.zones.retain(|&z, s| Self::matches_md5(index, z, &s.md5));
         self
     }
 
@@ -350,7 +359,7 @@ pub fn generate(index: &DatIndex, lsb: &Path, out: &Path) -> Result<()> {
         if entries.is_empty() {
             continue;
         }
-        let Ok(raw) = index.read(file_id(z)) else { continue };
+        let Ok(raw) = index.read(en_file_id(z)) else { continue };
         let Ok(dialog) = Dialog::parse(&raw) else { continue };
         let a = analyse(&entries, &dialog);
         zones += 1;

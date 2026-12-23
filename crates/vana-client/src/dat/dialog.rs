@@ -7,7 +7,7 @@ use super::font::decode_sjis;
 use anyhow::{Context, Result, bail};
 
 /// English file id of a zone's dialogue (FUN_100ac7b0, language slots 0x68 / 0x6b / 0x69 / 0x6a).
-pub fn file_id(zone: u16) -> u32 {
+pub fn en_file_id(zone: u16) -> u32 {
     let z = zone as u32;
     match z {
         0..256 => 6420 + z,
@@ -15,6 +15,64 @@ pub fn file_id(zone: u16) -> u32 {
         1000..2000 => 57945 + z - 1000,
         _ => 68511 + z - 2000,
     }
+}
+
+/// Base file ids per language (ja, en, de, fr) for the four zone ranges from FFXiMain's language slots
+/// (0x68 / 0x6b / 0x69 / 0x6a), verified against the known English base 6420.
+fn zone_bases() -> &'static Option<[[u32; 4]; 4]> {
+    static T: super::DllTable<Option<[[u32; 4]; 4]>> = super::DllTable::new();
+    T.get(|dll| {
+        let slots = [0x68, 0x6b, 0x69, 0x6a];
+        let use_current = if super::msg::slot_file(dll, 1, 0x68) == Some(6420) {
+            false
+        } else if super::msg::current_slot_file(dll, 1, 0x68) == Some(6420) {
+            true
+        } else {
+            return None;
+        };
+        let mut table = [[0u32; 4]; 4];
+        for lang in 0..4u8 {
+            for (i, &slot) in slots.iter().enumerate() {
+                table[lang as usize][i] = if use_current {
+                    super::msg::current_slot_file(dll, lang, slot)?
+                } else {
+                    super::msg::slot_file(dll, lang, slot)?
+                };
+            }
+        }
+        Some(table)
+    })
+}
+
+/// File id of a zone's dialogue for `lang` (FUN_100ac7b0).
+pub fn file_id_for(zone: u16, lang: super::items::Lang) -> u32 {
+    if lang == super::items::Lang::En {
+        return en_file_id(zone);
+    }
+    let z = zone as u32;
+    if let Some(table) = zone_bases() {
+        let b = table[lang as usize];
+        return match z {
+            0..256 => b[0] + z,
+            256..1000 => b[1] + z - 256,
+            1000..2000 => b[2] + z - 1000,
+            _ => b[3] + z - 2000,
+        };
+    }
+    if lang == super::items::Lang::Ja {
+        return match z {
+            0..256 => 6164 + z,
+            256..1000 => 85335 + z - 256,
+            1000..2000 => 57689 + z - 1000,
+            _ => 68255 + z - 2000,
+        };
+    }
+    en_file_id(zone)
+}
+
+/// File id of a zone's dialogue for the current client language (FUN_100ac7b0).
+pub fn file_id(zone: u16) -> u32 {
+    file_id_for(zone, super::lang::files())
 }
 
 #[derive(Default)]

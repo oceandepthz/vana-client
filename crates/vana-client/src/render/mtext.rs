@@ -15,6 +15,24 @@ const REGULAR: &[u8] = include_bytes!("../../assets/fonts/FiraSans-Regular.ttf")
 const BOLD: &[u8] = include_bytes!("../../assets/fonts/FiraSans-SemiBold.ttf");
 /// Fira has none of the game's JIS symbols (U+266A, the menu triangles, ...): Noto Sans CJK JP's, cut to them.
 const SYMBOLS: &[u8] = include_bytes!("../../assets/fonts/NotoSansCJKjp-Symbols.otf");
+/// System fonts with Japanese (game text, Japanese players' chat) and their face index, tried in order.
+pub(crate) const CJK_FONTS: [(&str, u32); 13] = [
+    ("/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc", 0),
+    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 0),
+    ("/usr/share/fonts/google-noto-sans-cjk-fonts/NotoSansCJK-Regular.ttc", 0),
+    ("/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc", 0),
+    ("/usr/share/fonts/noto-cjk/NotoSansCJKjp-Regular.otf", 0),
+    ("/usr/share/fonts/adobe-source-han-sans/SourceHanSansJP-Regular.otf", 0),
+    ("/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf", 0),
+    ("/usr/share/fonts/wenquanyi/wqy-zenhei/wqy-zenhei.ttc", 0),
+    ("C:\\Windows\\Fonts\\YuGothM.ttc", 0),
+    ("C:\\Windows\\Fonts\\meiryo.ttc", 0),
+    ("C:\\Windows\\Fonts\\msgothic.ttc", 0),
+    // macOS: Hiragino Sans (Japanese) before Hiragino Sans GB, a Chinese face without JIS row 2's symbols: the
+    // game's U+266A (a line ending in a music note) drew as a missing glyph with GB alone.
+    ("/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc", 0),
+    ("/System/Library/Fonts/Hiragino Sans GB.ttc", 0),
+];
 /// Raster sizes (em, px): the smallest at or above the size on screen.
 const BUCKETS: [u16; 10] = [10, 12, 14, 16, 20, 24, 28, 34, 42, 56];
 
@@ -63,18 +81,49 @@ fn face(f: Face) -> FontRef<'static> {
     fonts()[(f == Face::Bold) as usize].clone()
 }
 
-/// The font that draws `c`: the face, else the symbols face when it has the glyph and the face has none.
-fn pick(f: Face, c: char) -> (FontRef<'static>, GlyphId, bool) {
+/// The first of `CJK_FONTS` present and readable, parsed once.
+fn cjk_font() -> Option<&'static FontRef<'static>> {
+    static CJK: OnceLock<Option<FontRef<'static>>> = OnceLock::new();
+    CJK.get_or_init(|| {
+        CJK_FONTS.iter().find_map(|&(path, index)| {
+            if !std::path::Path::new(path).is_file() {
+                return None;
+            }
+            let bytes = std::fs::read(path).map_err(|e| log::warn!("mtext CJK font {path}: {e}")).ok()?;
+            let leaked: &'static [u8] = Box::leak(bytes.into_boxed_slice());
+            match FontRef::try_from_slice_and_index(leaked, index) {
+                Ok(font) => {
+                    log::info!("mtext: Japanese glyphs from {path}");
+                    Some(font)
+                }
+                Err(e) => {
+                    log::warn!("mtext CJK font {path}: {e}");
+                    None
+                }
+            }
+        })
+    })
+    .as_ref()
+}
+
+/// The font that draws `c`: the face (0), else the symbols face (1), else the system CJK face (2).
+fn pick(f: Face, c: char) -> (FontRef<'static>, GlyphId, u8) {
     let font = face(f);
     let id = font.glyph_id(c);
     if id.0 == 0 {
         let sym = &fonts()[2];
         let s = sym.glyph_id(c);
         if s.0 != 0 {
-            return (sym.clone(), s, true);
+            return (sym.clone(), s, 1);
+        }
+        if let Some(cjk) = cjk_font() {
+            let j = cjk.glyph_id(c);
+            if j.0 != 0 {
+                return (cjk.clone(), j, 2);
+            }
         }
     }
-    (font, id, false)
+    (font, id, 0)
 }
 
 /// Screen pixels per layout pixel, from the last frame.
@@ -209,11 +258,11 @@ mod tests {
         for c in ['♪', '▼', '▶'] {
             assert_eq!(face(Face::Regular).glyph_id(c).0, 0, "Fira has {c} now");
             let (_, id, sym) = pick(Face::Regular, c);
-            assert!(sym && id.0 != 0, "{c} not from the symbols face");
+            assert!(sym == 1 && id.0 != 0, "{c} not from the symbols face");
         }
         let (quads, end) = layout("fortunery? ♪", Face::Regular, 14.0, 0.0, 0.0);
         assert_eq!(quads.len(), "fortunery?♪".chars().count());
         assert!(end > width("fortunery? ", Face::Regular, 14.0));
-        assert!(!pick(Face::Bold, 'a').2);
+        assert_eq!(pick(Face::Bold, 'a').2, 0);
     }
 }

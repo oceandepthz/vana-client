@@ -790,31 +790,11 @@ pub fn font(name: &str) -> Option<&'static [u8]> {
     FONTS.iter().find(|(n, _)| *n == name).map(|(_, b)| *b)
 }
 
-/// System fonts with Japanese (game text, Japanese players' chat) and their face index, tried in order *(ours: none of
-/// the bundled faces has kana or kanji)*.
-const CJK: [(&str, u32); 13] = [
-    ("/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc", 0),
-    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 0),
-    ("/usr/share/fonts/google-noto-sans-cjk-fonts/NotoSansCJK-Regular.ttc", 0),
-    ("/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc", 0),
-    ("/usr/share/fonts/noto-cjk/NotoSansCJKjp-Regular.otf", 0),
-    ("/usr/share/fonts/adobe-source-han-sans/SourceHanSansJP-Regular.otf", 0),
-    ("/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf", 0),
-    ("/usr/share/fonts/wenquanyi/wqy-zenhei/wqy-zenhei.ttc", 0),
-    ("C:\\Windows\\Fonts\\YuGothM.ttc", 0),
-    ("C:\\Windows\\Fonts\\meiryo.ttc", 0),
-    ("C:\\Windows\\Fonts\\msgothic.ttc", 0),
-    // macOS: Hiragino Sans (Japanese) before Hiragino Sans GB, a Chinese face without JIS row 2's symbols: the
-    // game's U+266A (a line ending in a music note) drew as a missing glyph with GB alone.
-    ("/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc", 0),
-    ("/System/Library/Fonts/Hiragino Sans GB.ttc", 0),
-];
-
-/// The first of `CJK` present, read once.
+/// The first of `CJK_FONTS` present, read once.
 fn cjk_font() -> Option<Arc<FontData>> {
     static FONT: std::sync::OnceLock<Option<Arc<FontData>>> = std::sync::OnceLock::new();
     FONT.get_or_init(|| {
-        let (path, index) = CJK.iter().find(|(p, _)| std::path::Path::new(p).is_file())?;
+        let (path, index) = crate::render::mtext::CJK_FONTS.iter().find(|(p, _)| std::path::Path::new(p).is_file())?;
         let bytes = std::fs::read(path).map_err(|e| log::warn!("CJK font {path}: {e}")).ok()?;
         log::info!("modern UI: Japanese glyphs from {path}");
         let mut f = FontData::from_owned(bytes);

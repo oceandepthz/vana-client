@@ -1291,7 +1291,7 @@ fn login(cfg: &config::Config, creds: &Credentials) -> Result<net::lobby::Lobby>
         session,
         &dll,
         &cfg.client_version,
-        5,
+        cfg.client_region(),
         dat::installed(&cfg.ffxi_dir()),
         Default::default(),
     )?;
@@ -2653,7 +2653,7 @@ fn main() -> Result<()> {
                     session,
                     &dll,
                     &cfg.client_version,
-                    5,
+                    cfg.client_region(),
                     dat::installed(&cfg.ffxi_dir()),
                     Default::default(),
                 )?;
