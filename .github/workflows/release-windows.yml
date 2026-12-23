@@ -83,6 +83,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
           name: vana-client-windows-x86_64.exe
@@ -105,7 +107,8 @@ jobs:
           key="$RUNNER_TEMP/signing.pem"
           pub_pem="$RUNNER_TEMP/signing-pub.pem"
           text="$RUNNER_TEMP/release-sign-text.txt"
-          trap 'rm -f "$key" "$pub_pem" "$text"' EXIT
+          notes_file="$RUNNER_TEMP/release-notes.md"
+          trap 'rm -f "$key" "$pub_pem" "$text" "$notes_file"' EXIT
 
           umask 077
           printf '%s\n' "$RELEASE_SIGNING_KEY" > "$key"
@@ -119,12 +122,48 @@ jobs:
           grep -a -q "vana-client/$version" "$asset" || { echo "$asset がバージョン $version ではありません" >&2; exit 1; }
 
           # クライアント側の検証対象（updater::signed_text）: タグ名・アセット名・SHA-256。
+          sha256=$(sha256sum "$asset" | cut -d' ' -f1)
           printf 'vana-client release\n%s\n%s\n%s\n' \
-            "$tag" "$(basename "$asset")" "$(sha256sum "$asset" | cut -d' ' -f1)" > "$text"
+            "$tag" "$(basename "$asset")" "$sha256" > "$text"
           openssl pkeyutl -sign -rawin -inkey "$key" -in "$text" -out "$asset.sig"
           openssl pkey -in "$key" -pubout -out "$pub_pem"
           openssl pkeyutl -verify -rawin -pubin -inkey "$pub_pem" -in "$text" -sigfile "$asset.sig"
 
-          # ハイフン付きバージョン（例: v1.0.17-jp.1）でも自動アップデータの参照先に登録されるよう --latest を明示する。
-          gh release create "$tag" -R "${{ github.repository }}" --latest \
-            --title "vana-client $version" --generate-notes "$asset" "$asset.sig"
+          # 注釈付きタグの場合は 1 行目をタイトル補足、2 段落目以降を変更内容として展開する。
+          tag_subject=""
+          tag_body=""
+          if [ "$(git for-each-ref --format='%(objecttype)' "refs/tags/${tag}")" = "tag" ]; then
+            tag_subject=$(git tag -l --format='%(contents:subject)' "$tag")
+            tag_body=$(git tag -l --format='%(contents:body)' "$tag" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')
+          fi
+
+          if [ -n "$tag_subject" ] && [[ "$tag_subject" != "- "* ]]; then
+            release_title="vana-client ${version} (${tag_subject})"
+          else
+            release_title="vana-client ${version}"
+          fi
+
+          changes_body=""
+          if [ -n "$tag_body" ]; then
+            changes_body="$tag_body"
+          elif [ -n "$tag_subject" ] && [[ "$tag_subject" == "- "* ]]; then
+            changes_body="$tag_subject"
+          fi
+
+          if [ -n "$changes_body" ]; then
+            {
+              printf '%s\n\n' "## 変更内容"
+              printf '%s\n\n' "$changes_body"
+              printf '%s\n\n' "## 検証情報"
+              printf '%s\n' '- ビルド種別: `dist`（Windows x86_64 / 静的 CRT / Ed25519 署名済み）'
+              printf '%s\n' "- 対象コミット: \`${GITHUB_SHA}\`"
+              printf '%s\n' "- SHA-256: \`${sha256}\`"
+            } > "$notes_file"
+            # ハイフン付きバージョン（例: v1.0.17-jp.1）でも自動アップデータの参照先に登録されるよう --latest を明示する。
+            gh release create "$tag" -R "${{ github.repository }}" --latest \
+              --title "$release_title" --notes-file "$notes_file" "$asset" "$asset.sig"
+          else
+            # 注釈本文が無い場合（軽量タグ等）は GitHub 自動生成ノートへフォールバックする。
+            gh release create "$tag" -R "${{ github.repository }}" --latest \
+              --title "$release_title" --generate-notes "$asset" "$asset.sig"
+          fi
