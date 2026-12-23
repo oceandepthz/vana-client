@@ -10254,6 +10254,7 @@ impl App {
             self.index = None;
             self.name_tables = None;
         }
+        crate::dat::lang::set(self.cfg.client_language());
         if self.index.is_none() {
             // Everything read into locals first: a folder whose DLL cannot be read leaves the open files and the
             // tables as they were (index none: the next call tries again).
@@ -10262,19 +10263,20 @@ impl App {
             let dll_path = crate::dat::ffximain(&dir);
             let dll = std::fs::read(&dll_path).map_err(|e| anyhow::anyhow!("reading {}: {e}", dll_path.display()))?;
             let keys = Arc::new(zone::Keys::from_ffximain(&dll)?);
+            let lang = crate::dat::lang::files() as u8;
             // The expansions these files hold (character select, the creator, the world).
             self.installed = crate::dat::installed(&dir);
             self.keys_table = Some(keys);
             self.knock_table = crate::dat::tables::knockback(&dll).ok();
             self.search_words =
                 crate::dat::tables::search_words(&dll).map_err(|e| log::warn!("{e:#}")).ok().map(Arc::new);
-            let blu_desc = crate::dat::msg::current_slot_file(&dll, 1, 0x1a);
+            let blu_desc = crate::dat::msg::current_slot_file(&dll, lang, 0x1a);
             self.blu_data = Some(Arc::new(crate::dat::blumagic::BluData::load(&index, blu_desc)));
             self.cnq_tables = crate::dat::tables::conquest(&dll).map_err(|e| log::warn!("{e:#}")).ok().map(Arc::new);
             self.point_files = [0x1d, 0x1e, 0x1f, 0x20, 0x21, maze::TEXT_SLOT]
-                .map(|slot| crate::dat::msg::current_slot_file(&dll, 1, slot));
+                .map(|slot| crate::dat::msg::current_slot_file(&dll, lang, slot));
             self.msg_files = [0, 0, 0x63, 0x64, 0x65, 0x66, 0x68, 0x69, 0, 0, 0x6a]
-                .map(|slot| (slot != 0).then(|| crate::dat::msg::current_slot_file(&dll, 1, slot)).flatten());
+                .map(|slot| (slot != 0).then(|| crate::dat::msg::current_slot_file(&dll, lang, slot)).flatten());
             self.input.load(&dll);
             // The DLL tables built outside the client (text commands, chat colours, Monstrosity) follow.
             crate::dat::use_ffxi_dir(&dir);
@@ -10336,7 +10338,7 @@ impl App {
                     session,
                     &dll,
                     &cfg.client_version,
-                    5,
+                    cfg.client_region(),
                     crate::dat::installed(&cfg.ffxi_dir()),
                     replies,
                 )?;
@@ -10412,7 +10414,7 @@ impl App {
                 trust.token = trust_token;
                 let session = crate::net::lobby::Session::Lsb { account_id, hash: session_hash, lobby_key };
                 let dll = std::fs::read(crate::dat::ffximain(&cfg.ffxi_dir())).unwrap_or_default();
-                // Region 5: not the Japanese client (FUN_1023e610).
+                // Region 3 for Japanese client, else 5 (FUN_1023e610).
                 let mut lobby = Lobby::connect(
                     &cfg.server,
                     cfg.view_port,
@@ -10420,7 +10422,7 @@ impl App {
                     session,
                     &dll,
                     &cfg.client_version,
-                    5,
+                    cfg.client_region(),
                     crate::dat::installed(&cfg.ffxi_dir()),
                     replies,
                 )?;
@@ -11412,7 +11414,7 @@ impl App {
                             });
                             let tx = self.tasks_tx.clone();
                             std::thread::spawn(move || {
-                                let n = crate::dat::names::Names::load(&index, crate::dat::items::Lang::En)
+                                let n = crate::dat::names::Names::load(&index, crate::dat::lang::files())
                                     .map(|n| (Arc::new(n), crate::dat::msgshift::MsgShift::bundled()));
                                 let _ = tx.send(Task::Names(n));
                             });

@@ -12,9 +12,12 @@ const BUFFER: usize = 0x400;
 const PIECE: i32 = 0xec;
 /// Pieces asked at once after the first reply (FUN_100a2b20).
 const SLOTS: usize = 4;
-/// Kind 1 the server message; language 2 English (FUN_100a30e0).
+/// Kind 1 the server message; language byte is client files' language + 1 (1 ja, 2 en, 3 de, 4 fr: FUN_100a30e0).
 const KIND: u8 = 1;
-const LANG: u8 = 2;
+
+fn lang() -> u8 {
+    crate::dat::lang::files() as u8 + 1
+}
 
 #[derive(Clone, Copy, Debug)]
 struct Slot {
@@ -55,7 +58,7 @@ impl Transfer {
 /// c2s 0x04B (FUN_100a2aa0): Command (1 the first piece, 2 the rest), Result 0, kind, language, timestamp, size_total,
 /// offset, data_size.
 fn ask(w: &World, cmd: u8, t: &Transfer, offset: i32) {
-    let mut b = vec![cmd, 0, KIND, LANG];
+    let mut b = vec![cmd, 0, KIND, lang()];
     let len = if t.total > 0 { PIECE.min(t.total - offset) } else { PIECE };
     for v in [t.timestamp, t.total, offset, len] {
         b.extend_from_slice(&v.to_le_bytes());
@@ -116,11 +119,11 @@ pub(super) fn on_fragment(w: &mut World, p: &[u8]) {
     let Some(mut t) = w.servmes.take() else { return };
     let u8_at = |o: usize| p.get(o).copied().unwrap_or(0);
     let i32_at = |o: usize| p.get(o..o + 4).map_or(0, |b| i32::from_le_bytes(b.try_into().unwrap()));
-    let (cmd, kind, lang) = (u8_at(4), u8_at(6), u8_at(7));
+    let (cmd, kind, msg_lang) = (u8_at(4), u8_at(6), u8_at(7));
     let (stamp, total, offset, size) = (i32_at(8), i32_at(0xc), i32_at(0x10), i32_at(0x14));
     if !matches!(cmd, 1 | 2)
         || kind != KIND
-        || lang != LANG
+        || msg_lang != lang()
         || stamp <= 0
         || total <= 0
         || total as usize > BUFFER

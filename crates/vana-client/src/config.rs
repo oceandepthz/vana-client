@@ -998,6 +998,11 @@ impl Config {
         crate::dat::items::Lang::parse(&self.language).unwrap_or(crate::dat::items::Lang::En)
     }
 
+    /// Lobby 0x26 region code for `language` (3 Japanese, else 5: FUN_1023e610).
+    pub fn client_region(&self) -> u32 {
+        if self.client_language() == crate::dat::items::Lang::Ja { 3 } else { 5 }
+    }
+
     /// The lobby version follows the game files, as retail's does: a patch applied here (crate::patch's stamp file)
     /// newer than the saved `client_version` replaces it. A newer or hand-written saved value stays. Whether it moved.
     pub fn follow_applied_version(&mut self) -> bool {
