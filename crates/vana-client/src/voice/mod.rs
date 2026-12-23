@@ -437,11 +437,12 @@ impl Engine {
 
     /// Settings changed (a new microphone device is opened by `tick`).
     pub fn apply(&self, cfg: &Settings) {
-        let peers_changed = {
+        let (peers_changed, channel_changed) = {
             let mut c = self.shared.cfg.lock().unwrap();
-            let changed = c.peers != cfg.peers || self.shared.manual.lock().unwrap().len() != cfg.peers.len();
+            let peers = c.peers != cfg.peers || self.shared.manual.lock().unwrap().len() != cfg.peers.len();
+            let channel = c.channel != cfg.channel;
             *c = cfg.clone();
-            changed
+            (peers, channel)
         };
         self.shared.volume.store(cfg.volume, Ordering::Relaxed);
         self.shared.deaf.store(cfg.deafened, Ordering::Relaxed);
@@ -454,6 +455,9 @@ impl Engine {
                 *sh.manual.lock().unwrap() = resolved;
                 sh.beacon();
             });
+        } else if channel_changed {
+            // チャンネル変更時は次の定期ビーコンを待たずに即座にピアへ通知する。
+            self.shared.beacon();
         }
     }
 
@@ -722,6 +726,22 @@ mod tests {
         let sees = |e: &Engine, name: &str| e.status().peers.iter().any(|p| p.name == name);
         while !(sees(&a, "Beta") && sees(&b, "Alpha")) {
             assert!(Instant::now() < end, "no answer before the next beacon");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    /// チャンネル変更が次の定期ビーコン（BEACON）より前に相手へ通知されることを検証する。
+    #[test]
+    fn channel_change_announced_at_once() {
+        let (b, cfg) = beta();
+        let a = Engine::start_on(&cfg, "Alpha", None, 0, Stand { mic: None, rec: None }).unwrap();
+        let sees = |e: &Engine, name: &str| e.status().peers.iter().any(|p| p.name == name);
+        assert!(wait(|| sees(&a, "Beta") && sees(&b, "Alpha")));
+        let other = Settings { channel: "other".into(), ..b.shared.cfg.lock().unwrap().clone() };
+        b.apply(&other);
+        let end = Instant::now() + BEACON / 2;
+        while !a.status().peers.iter().any(|p| p.name == "Beta" && !p.same) {
+            assert!(Instant::now() < end, "channel change not announced before the next beacon");
             std::thread::sleep(Duration::from_millis(10));
         }
     }
