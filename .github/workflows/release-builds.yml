@@ -3,6 +3,7 @@
 # them into target/assets, where release/publish.sh signs them with the Linux x86_64 build (the signing key never leaves
 # the release machine). Runs automatically on pull requests that change it or the build scripts; never from ci.yml, whose
 # Windows job only lints and tests.
+# 独立リポジトリ（oceandepthz/vana-client）向けに GitHub Actions へワークフローを登録する。
 name: Release builds
 
 on:
