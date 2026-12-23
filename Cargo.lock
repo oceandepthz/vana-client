@@ -4603,7 +4603,7 @@ dependencies = [
 
 [[package]]
 name = "vana-client"
-version = "1.0.17"
+version = "1.0.17-jp.1"
 dependencies = [
  "ab_glyph",
  "anyhow",

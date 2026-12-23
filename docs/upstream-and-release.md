@@ -56,12 +56,33 @@ git push -u origin HEAD
 > [!NOTE]
 > `catalogue/mods.json` の整合テスト（`standard_mods_listed`）は、`VANA_WRITE_CATALOGUE=1` の書き出し処理より前に「`files`（URL を含む）が変わったのに `mod.toml` の `version` が変わっていない MOD」を検知して失敗します。URL プレフィックスの差し替えだけで全 MOD のバージョンを上げると次回以降の同期で不要なコンフリクトが多発するため、バージョン番号は維持し URL 文字列のみ置換してください。
 
-## 3. 独自リリースを実施する前の準備（署名鍵のセットアップ）
+## 3. 独自リリース運用（署名鍵・Windows 単体リリース）
 
-> [!WARNING]
-> 現時点では `release/signing-key.pub` は**本家の Ed25519 公開鍵のまま**になっています。このまま `release/publish.sh` を実行しても、対応する秘密鍵がないため署名・リリースできません。独自バイナリの配布を始める前に、必ず独自鍵ペアへ差し替えてください。
+> [!NOTE]
+> `release/signing-key.pub` は**独自 Ed25519 公開鍵へ移行済み**です。対応する秘密鍵はリポジトリ外の `~/.config/vana-client-release/signing.pem`（パーミッション `600`）で保管し、絶対にコミットしないでください（紛失すると既存クライアントの自動アップデートができなくなるため、安全な場所へのバックアップを推奨します）。
 
-### 手順
+### Windows 版のみのリリース手順
+
+1. **バージョン更新コミットを `master` へ反映する**（`crates/vana-client/Cargo.toml` と `Cargo.lock`）。
+2. **GitHub Actions から Windows バイナリのみを取得する**
+
+   ```bash
+   release/fetch-ci-builds.sh --windows-only
+   ```
+
+   `release-builds.yml` の `Windows x86_64` ジョブ完了のみを監視し、他 OS のバイナリや古い成果物を掃除した上で `target/assets/vana-client-windows-x86_64.exe` を配置します。
+
+3. **署名して GitHub Release を公開する**
+
+   ```bash
+   release/publish.sh <VERSION> [NOTES_FILE]
+   ```
+
+   - `target/assets/` に存在するプラットフォームバイナリのみを署名・添付するため、Windows 単体でもそのまま実行できます。
+   - OpenSSL 1.1.1k（AlmaLinux 8 等）のように `openssl pkeyutl -rawin` に非対応な環境では、`release/publish.sh` が自動で `python3`（`cryptography`）へフォールバックして Ed25519 署名・自己検証を行います。
+   - `gh release create` に `--latest` を明示するため、`v1.0.17-jp.1` のようなハイフン付きタグでも自動アップデータが参照する `/releases/latest` に登録されます。
+
+### 鍵をローテーションする場合の手順
 
 1. **Ed25519 鍵ペアを生成する**（秘密鍵はリポジトリ外に保管し、絶対にコミットしない）
 
@@ -80,9 +101,10 @@ git push -u origin HEAD
 
 3. **`crates/vana-client/src/client/updater.rs` のテスト署名ベクタを更新する**
 
-   `updater::tests::release_signatures` は、`release/signing-key.pub` と固定メッセージに対する Ed25519 署名を検証しています。新秘密鍵で同じ固定メッセージに署名し、得られた hex 文字列をテスト内の `sig` へ差し替えてください。
+   `updater::tests::release_signatures` は、`release/signing-key.pub` と固定メッセージに対する Ed25519 署名を検証しています。新秘密鍵で同じ固定メッセージに署名し、得られた hex 文字列をテスト内の `sig` へ差し替えてください（RFC 8032 test 3 側の `sig` は変更しない）。
 
    ```bash
+   # OpenSSL 3 / -rawin 対応環境の場合
    printf 'vana-client release\nv0.0.0-test\nvana-client-linux-x86_64\n%s\n' \
      "$(printf 'binary' | sha256sum | cut -d' ' -f1)" > /tmp/vana-test-msg.txt
    openssl pkeyutl -sign -rawin -inkey ~/.config/vana-client-release/signing.pem \
@@ -91,16 +113,32 @@ git push -u origin HEAD
    rm -f /tmp/vana-test-msg.txt
    ```
 
+   ```bash
+   # OpenSSL 1.1.1k（AlmaLinux 8 等）の場合
+   python3 - <<'PY'
+   import hashlib
+   import os
+   from cryptography.hazmat.primitives import serialization
+   key_path = os.path.expanduser("~/.config/vana-client-release/signing.pem")
+   with open(key_path, "rb") as f:
+       key = serialization.load_pem_private_key(f.read(), password=None)
+   digest = hashlib.sha256(b"binary").hexdigest()
+   msg = f"vana-client release\nv0.0.0-test\nvana-client-linux-x86_64\n{digest}\n".encode()
+   sig = key.sign(msg)
+   key.public_key().verify(sig, msg)
+   print(sig.hex())
+   PY
+   ```
+
    差し替え後、次のテストが通ることを確認します。
 
    ```bash
    cargo test -p vana-client updater::tests::release_signatures
    ```
 
-4. **リリースを実行する**
+4. **全プラットフォームをまとめてリリースする場合**
 
    ```bash
-   # バージョン更新コミットを master へ push 済みの状態で実行
    release/fetch-ci-builds.sh
    release/build-linux.sh
    release/publish.sh <VERSION> [NOTES_FILE]
