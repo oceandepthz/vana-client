@@ -1,0 +1,130 @@
+# タグ push（v*）をトリガーに、Windows x86_64 版のビルド・検証・Ed25519 署名・GitHub Release 公開までを完結させる。
+# セキュリティ上、pull_request トリガーには紐付けず、秘密鍵を扱う publish ジョブをビルド環境から分離している。
+name: Release Windows
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: release-windows-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-windows:
+    name: Build Windows x86_64
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify tag and version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          version="${tag#v}"
+          crate=$(sed -n 's/^version = "\(.*\)"/\1/p' crates/vana-client/Cargo.toml | head -1)
+          if [ "$crate" != "$version" ]; then
+            echo "Cargo.toml の version ($crate) とタグ ($tag) が一致しません" >&2
+            exit 1
+          fi
+          if gh release view "$tag" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "リリース $tag は既に存在します" >&2
+            exit 1
+          fi
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools
+      - uses: Swatinem/rust-cache@v2
+      # RUSTFLAGS は .cargo/config.toml を上書きするため、静的 C ランタイム指定（+crt-static）も明示する。
+      - name: Build
+        shell: bash
+        env:
+          RUSTFLAGS: -C target-cpu=x86-64-v2 -C target-feature=+crt-static
+        run: cargo build --profile dist --locked --target x86_64-pc-windows-msvc
+      - name: Check binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          exe=target/x86_64-pc-windows-msvc/dist/vana-client.exe
+          objdump="$(rustc --print sysroot)/lib/rustlib/x86_64-pc-windows-msvc/bin/llvm-objdump.exe"
+          test -x "$objdump"
+          imports="$("$objdump" -p "$exe")"
+          echo "$imports" | grep -q "DLL Name:" || { echo "llvm-objdump listed no imports" >&2; exit 1; }
+          if echo "$imports" | grep -iE "DLL Name: (vcruntime|msvcp|api-ms-win-crt)"; then
+            echo "the exe needs the VC++ runtime" >&2
+            exit 1
+          fi
+          "$exe" --version
+          mkdir -p target/assets
+          cp "$exe" target/assets/vana-client-windows-x86_64.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vana-client-windows-x86_64.exe
+          path: target/assets/vana-client-windows-x86_64.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Sign & Publish Release
+    needs: build-windows
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: vana-client-windows-x86_64.exe
+          path: target/assets
+      - name: Sign and publish release
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          version="${tag#v}"
+          asset="target/assets/vana-client-windows-x86_64.exe"
+
+          [ -f "$asset" ] || { echo "成果物が見つかりません: $asset" >&2; exit 1; }
+          crate=$(sed -n 's/^version = "\(.*\)"/\1/p' crates/vana-client/Cargo.toml | head -1)
+          [ "$crate" = "$version" ] || { echo "Cargo.toml の version ($crate) とタグ ($tag) が一致しません" >&2; exit 1; }
+          [ -n "${RELEASE_SIGNING_KEY:-}" ] || { echo "Secret RELEASE_SIGNING_KEY が未設定です" >&2; exit 1; }
+
+          key="$RUNNER_TEMP/signing.pem"
+          pub_pem="$RUNNER_TEMP/signing-pub.pem"
+          text="$RUNNER_TEMP/release-sign-text.txt"
+          trap 'rm -f "$key" "$pub_pem" "$text"' EXIT
+
+          umask 077
+          printf '%s\n' "$RELEASE_SIGNING_KEY" > "$key"
+
+          pub=$(tr -d '[:space:]' < release/signing-key.pub)
+          got_pub=$(openssl pkey -in "$key" -pubout -outform DER | tail -c 32 | od -An -tx1 | tr -d ' \n')
+          [ "$got_pub" = "$pub" ] || { echo "RELEASE_SIGNING_KEY と release/signing-key.pub が一致しません" >&2; exit 1; }
+
+          # 公開鍵とバージョン文字列がバイナリへ正しく埋め込まれていることを確認する。
+          grep -a -q "$pub" "$asset" || { echo "$asset に release/signing-key.pub が埋め込まれていません" >&2; exit 1; }
+          grep -a -q "vana-client/$version" "$asset" || { echo "$asset がバージョン $version ではありません" >&2; exit 1; }
+
+          # クライアント側の検証対象（updater::signed_text）: タグ名・アセット名・SHA-256。
+          printf 'vana-client release\n%s\n%s\n%s\n' \
+            "$tag" "$(basename "$asset")" "$(sha256sum "$asset" | cut -d' ' -f1)" > "$text"
+          openssl pkeyutl -sign -rawin -inkey "$key" -in "$text" -out "$asset.sig"
+          openssl pkey -in "$key" -pubout -out "$pub_pem"
+          openssl pkeyutl -verify -rawin -pubin -inkey "$pub_pem" -in "$text" -sigfile "$asset.sig"
+
+          # ハイフン付きバージョン（例: v1.0.17-jp.1）でも自動アップデータの参照先に登録されるよう --latest を明示する。
+          gh release create "$tag" -R "${{ github.repository }}" --latest \
+            --title "vana-client $version" --generate-notes "$asset" "$asset.sig"
