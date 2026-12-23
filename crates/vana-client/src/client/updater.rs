@@ -926,7 +926,7 @@ mod tests {
     fn release_signatures() {
         use ring::signature::{Ed25519KeyPair, KeyPair};
         // release/publish.sh's text and openssl's signature by the release key check against the built-in half.
-        let sig = hex::decode("6db22e308db928bf583baf80d49e91a6573ce88302c67964811dd7f9e0bf2bfa8b00d47f8889e6789d505fe2530cbba9402206e45e29cbd91bf8ba7a3015da01").unwrap();
+        let sig = hex::decode("14da04e13d8dbf4ba2735b92b2aabac10fdc0c4ab75c611ccc5cdc832f76db585f8532841f24bf243236cc4506fbb9efd9bfe1987b818815d190509a6072030a").unwrap();
         assert!(signed_by(SIGNING_KEY, &signed_text("v0.0.0-test", "vana-client-linux-x86_64", b"binary"), &sig));
         let rng = ring::rand::SystemRandom::new();
         let pair = |rng| Ed25519KeyPair::from_pkcs8(Ed25519KeyPair::generate_pkcs8(rng).unwrap().as_ref()).unwrap();
