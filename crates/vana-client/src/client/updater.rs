@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 /// Where releases are published.
-pub const RELEASE_REPO: &str = "lenonk/vana-client";
+pub const RELEASE_REPO: &str = "oceandepthz/vana-client";
 
 /// The release asset for this platform. A build for a platform no release carries (macOS, Linux on ARM so far) finds
 /// none and is never offered another platform's binary.

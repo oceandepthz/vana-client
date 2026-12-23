@@ -1,0 +1,55 @@
+name: バグ報告
+description: 不具合や予期しない動作を報告する
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: 概要
+      description: 発生している問題を簡潔に記述してください。
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 再現手順
+      description: 問題を再現するための手順を箇条書きで記述してください。
+      placeholder: |
+        1. クライアントを起動する
+        2. '...' を開く
+        3. '...' を操作する
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: 期待する動作と実際の動作
+      description: 本来どう動くべきか、実際にどうなったかを記述してください。
+      placeholder: |
+        - 期待する動作:
+        - 実際の動作:
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: 環境情報
+      description: 判明している範囲で記入してください。
+      value: |
+        - OS:
+        - ビルド方法 / コミットハッシュ（またはバージョン）:
+        - ゲームクライアント種別: JP / EN
+        - UI モード: Classic / Modern
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: ログ・スクリーンショット・補足
+      description: エラーログ、スクリーンショット、関連するリバースエンジニアリング情報などがあれば添付・記述してください。
+    validations:
+      required: false

@@ -4,7 +4,7 @@
 #   release/fetch-ci-builds.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
-repo=lenonk/vana-client
+repo=oceandepthz/vana-client
 names=(vana-client-linux-aarch64 vana-client-macos-aarch64 vana-client-macos-x86_64 vana-client-windows-x86_64.exe)
 git fetch -q origin master
 head=$(git rev-parse HEAD)

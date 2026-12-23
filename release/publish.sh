@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publishes a GitHub release vVERSION of lenonk/vana-client with the assets release/build-linux.sh made and those
+# Publishes a GitHub release vVERSION of oceandepthz/vana-client with the assets release/build-linux.sh made and those
 # release/fetch-ci-builds.sh downloaded (Windows always; Linux aarch64 and macOS when present) and the neural rendering engine
 # release/build-engine.sh made (when present), each with its .sig. VERSION must be the
 # crate's version (crates/vana-client/Cargo.toml), newer than the last release: clients offer the update when the tag
@@ -41,4 +41,4 @@ notes=(--generate-notes)
 [ -n "${2:-}" ] && notes=(--notes-file "$2")
 git tag "v$version"
 git push origin "v$version"
-gh release create "v$version" -R lenonk/vana-client --title "vana-client $version" "${notes[@]}" "${assets[@]}" "${sigs[@]}"
+gh release create "v$version" -R oceandepthz/vana-client --title "vana-client $version" "${notes[@]}" "${assets[@]}" "${sigs[@]}"
