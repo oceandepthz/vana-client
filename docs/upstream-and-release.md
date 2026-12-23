@@ -20,14 +20,16 @@ git fetch upstream
 
 ## 2. 本家（`upstream/master`）の更新を取り込む手順
 
-本家の更新を取り込む際は、`master` に直接マージせず、同期用トピックブランチを作成します。
+取り込み手順はプロジェクトスキル [`.agents/skills/syncing-upstream/SKILL.md`](../.agents/skills/syncing-upstream/SKILL.md) にまとめています。
+
+本家の更新を取り込む際は、`master` に直接マージせず、同期用トピックブランチを作成します。今後の追従時に共通祖先（`merge-base`）を正しく前進させるため、作業ブランチへの **`git merge --no-ff upstream/master`** と PR の **Merge commit（`--merge`）** を徹底します（`git rebase`・`--squash`・`--rebase` 禁止）。
 
 ```bash
 git checkout master
 git pull origin master
 git fetch upstream
-git checkout -b chore/sync-upstream-$(date +%Y%m%d) master
-git merge upstream/master
+git checkout -b chore/sync-upstream-$(date -u +%Y%m%d) master
+git merge --no-ff upstream/master
 ```
 
 ### コンフリクト解消ルール
@@ -36,13 +38,15 @@ git merge upstream/master
 
 | ファイル・箇所 | 解消方針 |
 |---|---|
-| `crates/vana-client/src/client/updater.rs` の `RELEASE_REPO` | **`oceandepthz/vana-client` を維持**（`notes.rs` と `catalogue.rs` の参照先も連動する） |
-| `release/publish.sh`・`release/fetch-ci-builds.sh` | **`oceandepthz/vana-client` を維持** |
+| `crates/vana-client/src/client/updater.rs` の `RELEASE_REPO`・テスト署名ベクタ | **`oceandepthz/vana-client`**（`notes.rs` / `catalogue.rs` 連動）および独自鍵のテスト署名ベクタ（1 つ目の `sig`）を維持（RFC 8032 test 3 側は変更しない） |
+| `crates/vana-client/Cargo.toml`・`Cargo.lock`（`vana-client`） | ベース据え置き時は現行 `-jp.<N>` を維持。ベース更新時は **`<本家新バージョン>-jp.1`**（例: `1.0.18-jp.1`）へ更新し `Cargo.lock` も同期 |
+| `release/publish.sh`・`release/fetch-ci-builds.sh` | **`oceandepthz/vana-client`**、Windows 単体対応、`python3` フォールバック、`--latest` を維持 |
 | `README.md` のリリースリンク・独立リポジトリ説明 | **`oceandepthz/vana-client` を維持** |
 | `catalogue/mods.json` | マージ後、追加・更新された標準 MOD の URL プレフィックス（`https://raw.githubusercontent.com/lenonk/vana-client/master/crates/vana-client/assets/mods/`）を `oceandepthz/vana-client` へ置換・統一し、`cargo test -p vana-client standard_mods_listed` で整合性を検証する |
 | `catalogue/dats.json` | **本家（`lenonk/vana-client`）の Release URL を維持**（`hd-pack-2` / `material-pack-2` は大容量アーカイブのため、自リポジトリにホストしない限り本家を参照する） |
 | `Cargo.toml` の `[patch.crates-io]` | **本家の参照（`lenonk/gpu-allocator`, `lenonk/cpal`）を維持** |
 | `release/signing-key.pub` | 独自署名鍵を導入済みの場合は**独自公開鍵を維持**する |
+| 日本語クライアント独自実装・`voice/mod.rs` | 3-way マージで本家変更を取り込みつつ、日本語 DAT 言語選択・ロビーリージョン・`mtext` CJK フォールバック・チャンネル変更時即時ビーコン送信を保持 |
 
 ### 検証と取り込み
 
