@@ -1,0 +1,2 @@
+# テンプレートを使わずに自由形式の Issue を作成することも許可する
+blank_issues_enabled: true

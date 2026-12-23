@@ -1,0 +1,30 @@
+name: 開発タスク・調査
+description: 開発作業、調査メモ、メンテナンス用のタスクを管理する
+labels: ["task"]
+body:
+  - type: textarea
+    id: objective
+    attributes:
+      label: 目的・概要
+      description: このタスクで行う作業の目的と背景を簡潔に記述してください。
+    validations:
+      required: true
+
+  - type: textarea
+    id: checklist
+    attributes:
+      label: タスクリスト
+      description: 具体的な作業項目をリストで記述してください。
+      placeholder: |
+        - [ ] 作業項目 1
+        - [ ] 作業項目 2
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: 完了条件・補足メモ
+      description: 完了とみなす条件や、調査メモ・関連ファイルへのリンクなどがあれば記述してください。
+    validations:
+      required: false

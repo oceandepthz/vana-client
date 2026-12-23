@@ -13,7 +13,9 @@ from the game's files and from the behaviour of the original executable. Improve
 Retail limits that only existed because of 2002 hardware, like the 30 fps cap, become settings.
 
 It runs on Linux (x86-64 and ARM), Windows and macOS (Apple Silicon and Intel); builds of each are on the
-[releases page](https://github.com/lenonk/vana-client/releases).
+[releases page](https://github.com/oceandepthz/vana-client/releases).
+
+> 本リポジトリは [lenonk/vana-client](https://github.com/lenonk/vana-client) をベースにした独立リポジトリです。本家からの更新取り込み手順や独自リリースの準備手順は [docs/upstream-and-release.md](docs/upstream-and-release.md) を参照してください。
 
 If you're having trouble or just want to chat, join us on [Discord](https://discord.gg/9WNtDsdw9y).
 
@@ -46,6 +48,7 @@ trading and the auction house, music, gamepads and Lua mods. The full list is in
 - [Server certificates](docs/certificates.md): how server keys are pinned, `trust-server`
 - [Writing mods](docs/modding/README.md)
 - [For developers](docs/developers.md): MODLOG, tests, offscreen tools
+- [本家追従と独自リリース運用](docs/upstream-and-release.md): `upstream` 同期手順・署名鍵セットアップ・ラベル設計
 
 ## Disclaimer
 
