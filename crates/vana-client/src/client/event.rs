@@ -1066,6 +1066,11 @@ impl LiveHost<'_> {
 }
 
 impl Host for LiveHost<'_> {
+    /// イベント命令 0x9c (FUN_100ba100) が参照するクライアント言語。
+    fn language(&self) -> u32 {
+        crate::dat::lang::client() as u32
+    }
+
     /// FUN_10094160 loads the dictionary, tests and unloads it at each call.
     fn name_refused(&self, name: &[u8]) -> bool {
         crate::poldic::NameFilter::load(self.index.game_dir()).event_refuses(name)
