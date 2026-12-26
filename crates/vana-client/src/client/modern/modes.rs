@@ -89,7 +89,8 @@ pub fn visibility(ctx: &Context, cfg: &ModernModes, mode: Mode, mods: &[(String,
 
 /// The editor's rows: the built-in panels, then the mods' windows not standing in for one of them.
 pub(super) fn rows(mods: &[(String, String)]) -> Vec<(String, String)> {
-    let mut out: Vec<(String, String)> = PANELS.iter().map(|&(id, name)| (id.to_string(), name.to_string())).collect();
+    let mut out: Vec<(String, String)> =
+        PANELS.iter().map(|&(id, name)| (id.to_string(), super::super::i18n::tr(name).to_string())).collect();
     for (k, label) in mods {
         if !out.iter().any(|o| &o.0 == k) {
             out.push((k.clone(), label.clone()));
@@ -107,18 +108,18 @@ pub fn editor(p: &mut Panels, open: &mut bool, cfg: &mut ModernModes, mode: Mode
     let m = p.m;
     let mut changed = false;
     let mut close = false;
-    let note = format!("now: {}", MODES[mode as usize].1);
+    let note = super::super::i18n::modes_now(MODES[mode as usize].1);
     let at = p.ctx.content_rect().center() - vec2(300.0, 230.0);
     p.panel_at(
         "uimodes",
-        Some(Title { icon: None, text: "UI Modes", note: Some(&note), name: false }),
+        Some(Title { icon: None, text: super::super::i18n::tr("UI Modes"), note: Some(&note), name: false }),
         600.0,
         at,
         |ui| {
             ui.label(
-                egui::RichText::new(
+                egui::RichText::new(super::super::i18n::tr(
                     "Which panels each mode shows, the mods' windows too. A pinned panel always shows.",
-                )
+                ))
                 .size(m.theme.small)
                 .color(m.theme.color("muted")),
             );
@@ -129,9 +130,17 @@ pub fn editor(p: &mut Panels, open: &mut bool, cfg: &mut ModernModes, mode: Mode
                 egui::Grid::new(Id::unique("modern ui modes")).spacing(vec2(8.0, 4.0)).show(ui, |ui| {
                     ui.label("");
                     for (_, name) in MODES {
-                        ui.label(egui::RichText::new(name).size(m.theme.small).color(m.theme.color("gold")));
+                        ui.label(
+                            egui::RichText::new(super::super::i18n::tr(name))
+                                .size(m.theme.small)
+                                .color(m.theme.color("gold")),
+                        );
                     }
-                    ui.label(egui::RichText::new("Pinned").size(m.theme.small).color(m.theme.color("gold")));
+                    ui.label(
+                        egui::RichText::new(super::super::i18n::tr("Pinned"))
+                            .size(m.theme.small)
+                            .color(m.theme.color("gold")),
+                    );
                     ui.end_row();
                     for (id, name) in rows(mods) {
                         let id = id.as_str();
@@ -143,10 +152,8 @@ pub fn editor(p: &mut Panels, open: &mut bool, cfg: &mut ModernModes, mode: Mode
                         for (k, _) in MODES.iter().enumerate() {
                             let on = !cfg.hidden[k].iter().any(|p| p == id);
                             let s = kit::Btn { lit: on && !pinned, cursor: false, off: pinned };
-                            if kit::clicked(
-                                &kit::button(ui, m, if on || pinned { "Shown" } else { "Hidden" }, 84.0, s),
-                                s,
-                            ) {
+                            let label = super::super::i18n::tr(if on || pinned { "Shown" } else { "Hidden" });
+                            if kit::clicked(&kit::button(ui, m, label, 84.0, s), s) {
                                 if on {
                                     cfg.hidden[k].push(id.to_string());
                                 } else {
@@ -156,7 +163,8 @@ pub fn editor(p: &mut Panels, open: &mut bool, cfg: &mut ModernModes, mode: Mode
                             }
                         }
                         let s = kit::Btn { lit: pinned, cursor: false, off: false };
-                        if kit::clicked(&kit::button(ui, m, if pinned { "Pinned" } else { "Pin" }, 84.0, s), s) {
+                        let pin_label = super::super::i18n::tr(if pinned { "Pinned" } else { "Pin" });
+                        if kit::clicked(&kit::button(ui, m, pin_label, 84.0, s), s) {
                             if pinned {
                                 cfg.pinned.retain(|p| p != id);
                             } else {
@@ -172,16 +180,17 @@ pub fn editor(p: &mut Panels, open: &mut bool, cfg: &mut ModernModes, mode: Mode
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
                 let s = kit::Btn { lit: cfg.fades, cursor: false, off: false };
-                if kit::clicked(&kit::button(ui, m, if cfg.fades { "Fades: On" } else { "Fades: Off" }, 0.0, s), s) {
+                let fades = super::super::i18n::tr(if cfg.fades { "Fades: On" } else { "Fades: Off" });
+                if kit::clicked(&kit::button(ui, m, fades, 0.0, s), s) {
                     cfg.fades = !cfg.fades;
                     changed = true;
                 }
                 let plain = kit::Btn { lit: false, cursor: false, off: false };
-                if kit::clicked(&kit::button(ui, m, "Reset", 0.0, plain), plain) {
+                if kit::clicked(&kit::button(ui, m, super::super::i18n::tr("Reset"), 0.0, plain), plain) {
                     *cfg = ModernModes::default();
                     changed = true;
                 }
-                if kit::clicked(&kit::button(ui, m, "Close", 0.0, plain), plain) {
+                if kit::clicked(&kit::button(ui, m, super::super::i18n::tr("Close"), 0.0, plain), plain) {
                     close = true;
                 }
             });

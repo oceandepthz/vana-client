@@ -42,23 +42,17 @@ pub fn existing(picked: &Path) -> Result<PathBuf> {
     ];
     let found = candidates.into_iter().flatten().find(|g| g.join("FINAL FANTASY XI").join("VTABLE.DAT").is_file());
     let Some(game_dir) = found else {
-        anyhow::bail!(
-            "No game files in {}: pick the FINAL FANTASY XI folder (the one with VTABLE.DAT) or a folder above it.",
-            picked.display()
-        );
+        anyhow::bail!("{}", super::i18n::firstrun_no_files_err(&picked.display().to_string()));
     };
     if needed(&game_dir.join("FINAL FANTASY XI")) {
-        anyhow::bail!(
-            "The install in {} did not finish: choose Download and install with that folder to resume it.",
-            game_dir.display()
-        );
+        anyhow::bail!("{}", super::i18n::firstrun_unfinished_err(&game_dir.display().to_string()));
     }
     Ok(game_dir)
 }
 
 /// What closing the client does to the step under way.
 fn closing_note(phase: &str) -> &'static str {
-    if phase.starts_with("Downloading") {
+    super::i18n::tr_static(if phase.starts_with("Downloading") {
         "Closing vana-client stops this; the download resumes next time."
     } else if phase.starts_with("Unpacking") || phase.starts_with("Installing") {
         "Closing vana-client stops this; installing starts over next time (the download is kept)."
@@ -66,7 +60,7 @@ fn closing_note(phase: &str) -> &'static str {
         "Closing vana-client stops this; the update picks up where it left off next time."
     } else {
         ""
-    }
+    })
 }
 
 enum Stage {
@@ -132,10 +126,10 @@ impl FirstRun {
     fn pick(&mut self, what: Pick) {
         self.picking = Some(what);
         let (start, out) = (self.game_dir.clone(), self.picked.clone());
-        let title = match what {
+        let title = super::i18n::tr(match what {
             Pick::Install => "Install the game files in",
             Pick::Existing => "The FINAL FANTASY XI folder",
-        };
+        });
         std::thread::spawn(move || {
             let mut dialog = rfd::FileDialog::new().set_title(title);
             if let Some(dir) = start.ancestors().find(|d| d.is_dir()) {
@@ -216,116 +210,140 @@ impl FirstRun {
                 .fill(egui::Color32::from_rgb(0x1e, 0x22, 0x3a))
                 .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(0x6a, 0x70, 0xa8))),
         };
-        let shown = egui::Area::new(egui::Id::unique("first run")).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(ctx, |ui| {
-            {
-                frame
-                    .corner_radius(6.0)
-                    .inner_margin(32.0)
-                    .show(ui, |ui| {
-                        ui.set_max_width(620.0);
-                        ui.style_mut().spacing.button_padding = egui::vec2(14.0, 8.0);
-                        if let Some(m) = m {
-                            ui.visuals_mut().override_text_color = Some(m.plain_colour("text"));
-                        }
-                        ui.vertical(|ui| {
-                            ui.label(egui::RichText::new("FINAL FANTASY XI game files").size(30.0).color(gold));
-                            ui.add_space(10.0);
-                            match stage {
-                                0 => {
-                                    ui.label(egui::RichText::new(format!(
-                                        "vana-client uses the game files of the free FINAL FANTASY XI client. Download it from Square Enix \
-                                         (about 7.7 GB) and install its game files to\n\n{}\n\nThe download is deleted once the game \
-                                         files are installed and up to date. About 25 GB of free space is needed while it runs.",
-                                        self.game_dir.display()
-                                    )).size(17.0));
-                                    ui.add_space(6.0);
-                                    let picking = self.picking.is_some();
-                                    ui.horizontal(|ui| {
-                                        if button(ui, m, "Change install folder...", 15.0, !picking) {
-                                            self.pick(Pick::Install);
-                                        }
-                                        if button(ui, m, "Use existing game files...", 15.0, !picking) {
-                                            self.pick(Pick::Existing);
-                                        }
-                                    });
-                                    if !self.note.is_empty() {
-                                        ui.label(egui::RichText::new(&self.note).color(alert));
+        let shown = egui::Area::new(egui::Id::unique("first run"))
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .show(ctx, |ui| {
+                frame.corner_radius(6.0).inner_margin(32.0).show(ui, |ui| {
+                    ui.set_max_width(620.0);
+                    ui.style_mut().spacing.button_padding = egui::vec2(14.0, 8.0);
+                    if let Some(m) = m {
+                        ui.visuals_mut().override_text_color = Some(m.plain_colour("text"));
+                    }
+                    ui.vertical(|ui| {
+                        ui.label(
+                            egui::RichText::new(super::i18n::tr("FINAL FANTASY XI game files")).size(30.0).color(gold),
+                        );
+                        ui.add_space(10.0);
+                        match stage {
+                            0 => {
+                                ui.label(
+                                    egui::RichText::new(super::i18n::firstrun_intro(
+                                        &self.game_dir.display().to_string(),
+                                    ))
+                                    .size(17.0),
+                                );
+                                ui.add_space(6.0);
+                                let picking = self.picking.is_some();
+                                ui.horizontal(|ui| {
+                                    if button(ui, m, super::i18n::tr("Change install folder..."), 15.0, !picking) {
+                                        self.pick(Pick::Install);
                                     }
-                                    ui.add_space(16.0);
-                                    ui.horizontal(|ui| {
-                                        if button(ui, m, "Download and install", 19.0, !picking) {
-                                            self.start();
-                                            action = Action::Begin(self.game_dir.clone());
-                                        }
-                                        if button(ui, m, "Quit", 19.0, true) {
-                                            action = Action::Quit;
-                                        }
-                                    });
+                                    if button(ui, m, super::i18n::tr("Use existing game files..."), 15.0, !picking) {
+                                        self.pick(Pick::Existing);
+                                    }
+                                });
+                                if !self.note.is_empty() {
+                                    ui.label(egui::RichText::new(&self.note).color(alert));
                                 }
-                                2 => {
-                                    if self.found {
-                                        ui.label(egui::RichText::new(format!(
-                                            "Using the game files in\n\n{}\n\nIf they are behind the current version, the Update button on the \
-                                             title screen brings them up to date.",
-                                            self.game_dir.join("FINAL FANTASY XI").display()
-                                        )).size(17.0));
-                                    } else {
-                                        ui.label(egui::RichText::new("The game files are installed and up to date.").size(17.0));
+                                ui.add_space(16.0);
+                                ui.horizontal(|ui| {
+                                    if button(ui, m, super::i18n::tr("Download and install"), 19.0, !picking) {
+                                        self.start();
+                                        action = Action::Begin(self.game_dir.clone());
                                     }
-                                    ui.add_space(12.0);
-                                    check(ui, m, &mut self.menu, "Add vana-client to the application menu", 16.0);
-                                    check(ui, m, &mut self.shortcut, "Add a shortcut to the desktop", 16.0);
-                                    if !self.note.is_empty() {
-                                        ui.label(egui::RichText::new(&self.note).weak());
+                                    if button(ui, m, super::i18n::tr("Quit"), 19.0, true) {
+                                        action = Action::Quit;
                                     }
-                                    ui.add_space(16.0);
-                                    if button(ui, m, "Continue", 19.0, true) {
-                                        let r = super::desktop::install(self.menu).and_then(|()| if self.shortcut { super::desktop::desktop_shortcut() } else { Ok(()) });
-                                        match r {
-                                            Ok(()) => action = Action::Ready,
-                                            Err(e) => self.note = format!("Could not add it: {e:#}"),
-                                        }
-                                    }
+                                });
+                            }
+                            2 => {
+                                if self.found {
+                                    ui.label(
+                                        egui::RichText::new(super::i18n::firstrun_existing_found(
+                                            &self.game_dir.join("FINAL FANTASY XI").display().to_string(),
+                                        ))
+                                        .size(17.0),
+                                    );
+                                } else {
+                                    ui.label(
+                                        egui::RichText::new(super::i18n::tr(
+                                            "The game files are installed and up to date.",
+                                        ))
+                                        .size(17.0),
+                                    );
                                 }
-                                1 => {
-                                    let p = &self.progress;
-                                    let (done, total) = (p.done.load(Ordering::Relaxed), p.total.load(Ordering::Relaxed));
-                                    ui.label(egui::RichText::new(p.phase.lock().unwrap().clone()).size(19.0));
-                                    ui.add_space(8.0);
-                                    match m {
-                                        Some(m) => m.plain_bar(ui, p.fraction(), 620.0),
-                                        None => {
-                                            ui.add(egui::ProgressBar::new(p.fraction()).desired_width(620.0).fill(egui::Color32::from_rgb(0x9a, 0x7a, 0x40)));
-                                        }
-                                    }
-                                    if total > 0 {
-                                        ui.label(format!("{:.2} of {:.2} GB", done as f64 / 1e9, total as f64 / 1e9));
-                                    }
-                                    ui.add_space(8.0);
-                                    let note = closing_note(&p.phase.lock().unwrap());
-                                    if !note.is_empty() {
-                                        ui.label(egui::RichText::new(note).weak());
-                                    }
-                                    ctx.request_repaint_after(std::time::Duration::from_millis(250));
+                                ui.add_space(12.0);
+                                check(
+                                    ui,
+                                    m,
+                                    &mut self.menu,
+                                    super::i18n::tr("Add vana-client to the application menu"),
+                                    16.0,
+                                );
+                                check(
+                                    ui,
+                                    m,
+                                    &mut self.shortcut,
+                                    super::i18n::tr("Add a shortcut to the desktop"),
+                                    16.0,
+                                );
+                                if !self.note.is_empty() {
+                                    ui.label(egui::RichText::new(&self.note).weak());
                                 }
-                                _ => {
-                                    ui.label("It did not finish:");
-                                    ui.label(egui::RichText::new(&failed).weak());
-                                    ui.add_space(16.0);
-                                    ui.horizontal(|ui| {
-                                        if button(ui, m, "Try again", 19.0, true) {
-                                            self.start();
-                                        }
-                                        if button(ui, m, "Quit", 19.0, true) {
-                                            action = Action::Quit;
-                                        }
+                                ui.add_space(16.0);
+                                if button(ui, m, super::i18n::tr("Continue"), 19.0, true) {
+                                    let r = super::desktop::install(self.menu).and_then(|()| {
+                                        if self.shortcut { super::desktop::desktop_shortcut() } else { Ok(()) }
                                     });
+                                    match r {
+                                        Ok(()) => action = Action::Ready,
+                                        Err(e) => self.note = super::i18n::firstrun_shortcut_err(&format!("{e:#}")),
+                                    }
                                 }
                             }
-                        });
+                            1 => {
+                                let p = &self.progress;
+                                let (done, total) = (p.done.load(Ordering::Relaxed), p.total.load(Ordering::Relaxed));
+                                let phase_en = p.phase.lock().unwrap().clone();
+                                ui.label(egui::RichText::new(super::i18n::firstrun_phase(&phase_en)).size(19.0));
+                                ui.add_space(8.0);
+                                match m {
+                                    Some(m) => m.plain_bar(ui, p.fraction(), 620.0),
+                                    None => {
+                                        ui.add(
+                                            egui::ProgressBar::new(p.fraction())
+                                                .desired_width(620.0)
+                                                .fill(egui::Color32::from_rgb(0x9a, 0x7a, 0x40)),
+                                        );
+                                    }
+                                }
+                                if total > 0 {
+                                    ui.label(super::i18n::firstrun_gb_progress(done as f64 / 1e9, total as f64 / 1e9));
+                                }
+                                ui.add_space(8.0);
+                                let note = closing_note(&phase_en);
+                                if !note.is_empty() {
+                                    ui.label(egui::RichText::new(note).weak());
+                                }
+                                ctx.request_repaint_after(std::time::Duration::from_millis(250));
+                            }
+                            _ => {
+                                ui.label(super::i18n::tr("It did not finish:"));
+                                ui.label(egui::RichText::new(&failed).weak());
+                                ui.add_space(16.0);
+                                ui.horizontal(|ui| {
+                                    if button(ui, m, super::i18n::tr("Try again"), 19.0, true) {
+                                        self.start();
+                                    }
+                                    if button(ui, m, super::i18n::tr("Quit"), 19.0, true) {
+                                        action = Action::Quit;
+                                    }
+                                });
+                            }
+                        }
                     });
-            }
-        });
+                });
+            });
         if let Some(m) = m {
             m.plain_frame(ctx, shown.response.rect);
         }

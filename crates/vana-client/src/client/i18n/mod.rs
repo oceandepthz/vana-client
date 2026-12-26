@@ -4,6 +4,7 @@
 mod character_social;
 mod combat_chat;
 mod items_econ;
+mod manage_dialogs;
 
 use crate::dat::items::Lang;
 
@@ -18,6 +19,22 @@ pub use combat_chat::{
 pub use items_econ::{
     auction_bazaar_unlisted, bazaar_price_tag, equip_bag_note, loot_best, loot_short_lot, loot_your_lot,
     shop_confirm_bazaar, shop_confirm_buy, shop_confirm_sell, storage_move_qty, storage_moving,
+};
+pub use manage_dialogs::{
+    edit_mode_now, edit_placed_by_mod, firstrun_existing_found, firstrun_gb_progress, firstrun_intro,
+    firstrun_no_files_err, firstrun_phase, firstrun_shortcut_err, firstrun_unfinished_err, gm_augments_pairs,
+    gm_err_needed, gm_err_order, gm_err_spaces, gm_err_too_long, gm_err_whole_number, gm_id_hint, gm_needs_level,
+    gm_only_note, gm_page_of, gm_tag, mod_available_tab, mod_catalogue_err, mod_classic_dat_pack_help,
+    mod_classic_update_help, mod_classic_version_out, mod_field_optional, mod_fill_in, mod_form_enter_help,
+    mod_header_help_update, mod_installing_pct, mod_last_install_failed, mod_offer_catalogue_help, mod_offer_dat_help,
+    mod_offer_lua_help, mod_offer_update_all_help, mod_offer_update_all_label, mod_other_owner, mod_server_dat_err,
+    mod_server_list_err, mod_std_dat_err, mod_std_list_err, mod_uninstall_confirm, mod_update_all, mod_updating_pct,
+    mod_version_out, modes_now, notes_title, nr_also_in, nr_downloading_classic, nr_downloading_modern, nr_drop_folder,
+    nr_making_classic, nr_making_modern, nr_unavailable, nr_use_in_game, nr_use_it_help, pad_from_retail,
+    pad_input_name, pad_note_assigned, pad_note_unassigned, pad_playing, pad_waiting_sec, timer_left_of,
+    updater_behind, updater_checking, updater_client_available, updater_client_installed, updater_downloading_client,
+    updater_files_avail, updater_files_progress, updater_game_updated, updater_mb_progress, updater_no_release,
+    updater_unsigned, updater_up_to_date, updater_viewer_updated, upscaler_unavailable, widescan_count,
 };
 
 /// 現在のクライアント言語が日本語かどうか。
@@ -123,6 +140,7 @@ fn ja_str(en: &str) -> Option<&'static str> {
         .or_else(|| combat_chat::ja_str(en))
         .or_else(|| items_econ::ja_str(en))
         .or_else(|| character_social::ja_str(en))
+        .or_else(|| manage_dialogs::ja_str(en))
 }
 
 /// 主要メニュー・設定・共通 UI の日本語訳テーブル。

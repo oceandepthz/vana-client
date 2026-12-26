@@ -335,12 +335,8 @@ impl Mods {
         let archives = self.packs.iter().enumerate().filter(|p| p.1.lua.is_some() == lua).map(|(at, p)| {
             let name = p.path.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
             let help = match &p.lua {
-                Some(l) => format!("Lua mod {} {} in {name}: Install copies it into the mods folder, on. It starts at the next login.", p.slug, l.version),
-                None => format!(
-                    "{} game file{} in {name}: Install unpacks them into the mods folder, on and first. Takes effect on restart.",
-                    p.files,
-                    if p.files == 1 { "" } else { "s" }
-                ),
+                Some(l) => super::i18n::mod_offer_lua_help(&p.slug, &l.version, &name),
+                None => super::i18n::mod_offer_dat_help(p.files, &name),
             };
             Offer { label: pct(&p.slug, name), button: "Install", help, catalogue: false, all: false, at }
         });
@@ -352,9 +348,7 @@ impl Mods {
             .filter(|e| !lua && e.1.0.kind != "lua")
             .filter_map(|(k, (e, st))| st.map(|u| (k, e, u)))
             .map(|(k, e, update)| {
-                let by = if e.authors.is_empty() { String::new() } else { format!(" By {}.", e.authors.join(", ")) };
-                let size = if e.size() > 0 { format!(" {}.", bytes(e.size())) } else { String::new() };
-                let what = if e.kind == "lua" { "It starts at the next login." } else { "Takes effect on restart." };
+                let size = if e.size() > 0 { bytes(e.size()) } else { String::new() };
                 let replace = !server
                     && !update
                     && matches!(
@@ -368,15 +362,18 @@ impl Mods {
                 } else {
                     "Install"
                 };
-                let help = format!(
-                    "{}{by}{size} {verb} downloads version {} from GitHub into the mods folder. {what}",
-                    e.description.trim(),
-                    e.version
+                let help = super::i18n::mod_offer_catalogue_help(
+                    &e.description,
+                    &e.authors,
+                    &size,
+                    verb,
+                    &e.version,
+                    e.kind == "lua",
                 );
                 Offer {
                     label: pct(&e.id, format!("{} {}", e.name, e.version)),
                     button: verb,
-                    help: help.trim().to_string(),
+                    help,
                     catalogue: true,
                     all: false,
                     at: n + k,
@@ -384,19 +381,13 @@ impl Mods {
             });
         // Update All: on the Lua page (its updates are on the installed rows), and with two or more DAT packs.
         let ups = self.rows(server).iter().filter(|e| e.1 == Some(true) && (e.0.kind == "lua") == lua).count();
-        let all = (ups > usize::from(!lua)).then(|| {
-            let what = if lua { "Lua mod" } else { "DAT pack" };
-            Offer {
-                label: format!("Update all ({ups})"),
-                button: "Update All",
-                help: format!(
-                    "Downloads the newer version of every {what} with one, one after another. {}",
-                    if lua { "A mod that is on restarts on it." } else { "Takes effect on restart." }
-                ),
-                catalogue: true,
-                all: true,
-                at: ALL,
-            }
+        let all = (ups > usize::from(!lua)).then(|| Offer {
+            label: super::i18n::mod_offer_update_all_label(ups),
+            button: "Update All",
+            help: super::i18n::mod_offer_update_all_help(lua),
+            catalogue: true,
+            all: true,
+            at: ALL,
         });
         archives.chain(listed).chain(all).collect()
     }

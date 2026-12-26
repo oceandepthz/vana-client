@@ -171,7 +171,7 @@ fn rail(ui: &mut Ui, m: &super::Modern, g: &gm::Gm, click: &mut Option<Click>) {
             };
             super::rows::face(ui.painter(), m, r, face, Color32::WHITE);
             let ink = if on { m.theme.color("gold") } else { m.theme.color("text") };
-            let label = k.map_or("All commands", |k| gm::GROUPS[k].1);
+            let label = super::super::i18n::tr(k.map_or("All commands", |k| gm::GROUPS[k].1));
             text(ui, pos2(r.min.x + 12.0, r.center().y), Align2::LEFT_CENTER, label, m.theme.ui, ink);
             text(
                 ui,
@@ -188,13 +188,9 @@ fn rail(ui: &mut Ui, m: &super::Modern, g: &gm::Gm, click: &mut Option<Click>) {
         }
         ui.add_space(10.0);
         ui.label(
-            egui::RichText::new(format!(
-                "Vana Client only: not in the retail client. Shown to GMs only; level {} sees {} commands.",
-                g.level,
-                g.commands.len()
-            ))
-            .size(m.theme.small)
-            .color(m.theme.color("muted")),
+            egui::RichText::new(super::super::i18n::gm_only_note(g.level, g.commands.len()))
+                .size(m.theme.small)
+                .color(m.theme.color("muted")),
         );
     });
 }
@@ -206,7 +202,7 @@ fn list(ui: &mut Ui, m: &super::Modern, g: &gm::Gm, click: &mut Option<Click>) {
         let r = kit::field(
             ui,
             m,
-            if g.find.is_empty() && !g.find_typing { "Search commands" } else { &g.find },
+            if g.find.is_empty() && !g.find_typing { super::super::i18n::tr("Search commands") } else { &g.find },
             g.find_typing.then(|| g.find.chars().count()),
             LIST_W,
             FontId::proportional(m.theme.small),
@@ -221,7 +217,7 @@ fn list(ui: &mut Ui, m: &super::Modern, g: &gm::Gm, click: &mut Option<Click>) {
         let page = g.page.min(pages - 1);
         if shown.is_empty() {
             ui.label(
-                egui::RichText::new("No commands match. Try another word, or All commands.")
+                egui::RichText::new(super::super::i18n::tr("No commands match. Try another word, or All commands."))
                     .size(m.theme.small)
                     .color(m.theme.color("muted")),
             );
@@ -246,7 +242,7 @@ fn list(ui: &mut Ui, m: &super::Modern, g: &gm::Gm, click: &mut Option<Click>) {
             );
             // Its fields, as a summary (the scripts' descriptions are the server's to send).
             let desc = if c.fields.is_empty() {
-                "No fields".to_string()
+                super::super::i18n::tr("No fields").to_string()
             } else {
                 c.fields
                     .iter()
@@ -263,7 +259,7 @@ fn list(ui: &mut Ui, m: &super::Modern, g: &gm::Gm, click: &mut Option<Click>) {
                 m.theme.small,
                 m.theme.color("muted"),
             );
-            let tag = if c.danger { format!("Danger · GM {}", c.level) } else { format!("GM {}", c.level) };
+            let tag = super::super::i18n::gm_tag(c.danger, c.level);
             text(
                 ui,
                 pos2(r.max.x - 10.0, r.min.y + 14.0),
@@ -280,16 +276,16 @@ fn list(ui: &mut Ui, m: &super::Modern, g: &gm::Gm, click: &mut Option<Click>) {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             let prev = Btn { off: page == 0, ..Default::default() };
-            if kit::clicked(&kit::button(ui, m, "Previous", 90.0, prev), prev) {
+            if kit::clicked(&kit::button(ui, m, super::super::i18n::t("Previous", "前へ"), 90.0, prev), prev) {
                 *click = Some(Click::Page(page - 1));
             }
             ui.label(
-                egui::RichText::new(format!("Page {} of {pages}", page + 1))
+                egui::RichText::new(super::super::i18n::gm_page_of(page + 1, pages))
                     .size(m.theme.small)
                     .color(m.theme.color("muted")),
             );
             let next = Btn { off: page + 1 >= pages, ..Default::default() };
-            if kit::clicked(&kit::button(ui, m, "Next", 90.0, next), next) {
+            if kit::clicked(&kit::button(ui, m, super::super::i18n::t("Next", "次へ"), 90.0, next), next) {
                 *click = Some(Click::Page(page + 1));
             }
         });
@@ -301,21 +297,21 @@ fn detail(ui: &mut Ui, m: &super::Modern, g: &gm::Gm, target: Option<u32>, click
     ui.vertical(|ui| {
         ui.set_width(DETAIL_W);
         let Some(c) = g.selected() else {
-            heading(ui, m, "Details");
+            heading(ui, m, super::super::i18n::tr("Details"));
             ui.label(
-                egui::RichText::new("Pick a command to see its fields.")
+                egui::RichText::new(super::super::i18n::tr("Pick a command to see its fields."))
                     .size(m.theme.small)
                     .color(m.theme.color("muted")),
             );
             replies(ui, m, g);
             return;
         };
-        heading(ui, m, &format!("!{} · needs GM {}", c.name, c.level));
+        heading(ui, m, &super::super::i18n::gm_needs_level(&c.name, c.level));
         if c.danger {
             ui.label(
-                egui::RichText::new(
+                egui::RichText::new(super::super::i18n::tr(
                     "This command can delete data, disrupt the server or affect other players. Run asks twice.",
-                )
+                ))
                 .size(m.theme.small)
                 .color(m.theme.color("hp")),
             );
@@ -324,7 +320,9 @@ fn detail(ui: &mut Ui, m: &super::Modern, g: &gm::Gm, target: Option<u32>, click
         let result = c.line(&values);
         if c.fields.is_empty() {
             ui.label(
-                egui::RichText::new("No fields: runs as it is.").size(m.theme.small).color(m.theme.color("muted")),
+                egui::RichText::new(super::super::i18n::tr("No fields: runs as it is."))
+                    .size(m.theme.small)
+                    .color(m.theme.color("muted")),
             );
         }
         let mut coords = false;
@@ -345,14 +343,18 @@ fn detail(ui: &mut Ui, m: &super::Modern, g: &gm::Gm, target: Option<u32>, click
         });
         if augs > 0 {
             let b = Btn { lit: g.augments, ..Default::default() };
-            let label = if g.augments { "Hide augments".to_string() } else { format!("Augments ({} pairs)", augs / 2) };
+            let label = if g.augments {
+                super::super::i18n::tr("Hide augments").to_string()
+            } else {
+                super::super::i18n::gm_augments_pairs(augs / 2)
+            };
             if kit::clicked(&kit::button(ui, m, &label, 0.0, b), b) {
                 *click = Some(Click::Augments);
             }
         }
         if coords {
             let b = Btn::default();
-            if kit::clicked(&kit::button(ui, m, "Use my position", 0.0, b), b) {
+            if kit::clicked(&kit::button(ui, m, super::super::i18n::tr("Use my position"), 0.0, b), b) {
                 *click = Some(Click::Position);
             }
         }
@@ -370,11 +372,12 @@ fn detail(ui: &mut Ui, m: &super::Modern, g: &gm::Gm, target: Option<u32>, click
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             let run = Btn { off: result.is_err(), lit: g.armed, ..Default::default() };
-            if kit::clicked(&kit::button(ui, m, if g.armed { "Press again to run" } else { "Run" }, 0.0, run), run) {
+            let run_label = super::super::i18n::tr(if g.armed { "Press again to run" } else { "Run" });
+            if kit::clicked(&kit::button(ui, m, run_label, 0.0, run), run) {
                 *click = Some(Click::Run);
             }
             let clear = Btn::default();
-            if kit::clicked(&kit::button(ui, m, "Clear", 0.0, clear), clear) {
+            if kit::clicked(&kit::button(ui, m, super::super::i18n::tr("Clear"), 0.0, clear), clear) {
                 *click = Some(Click::Clear);
             }
         });
@@ -397,7 +400,7 @@ fn field(
     let typing = g.typing == Some(i);
     let list = g.pickers.lists.get(&f.pick);
     let found = if list.is_some() { g.lookup(f.pick, value, SUGGEST) } else { gm::Found::default() };
-    let label = if f.optional { format!("{} (optional)", f.label) } else { f.label.clone() };
+    let label = if f.optional { super::super::i18n::mod_field_optional(&f.label) } else { f.label.clone() };
     ui.label(egui::RichText::new(label).size(m.theme.small).color(if bad {
         m.theme.color("hp")
     } else {
@@ -420,7 +423,7 @@ fn field(
         }
         if let (true, Some(t)) = (extra, target) {
             let b = Btn::default();
-            if kit::clicked(&kit::button(ui, m, "Use target", 92.0, b), b) {
+            if kit::clicked(&kit::button(ui, m, super::super::i18n::tr("Use target"), 92.0, b), b) {
                 *click = Some(Click::Fill(i, t.to_string()));
             }
         }
@@ -429,8 +432,8 @@ fn field(
     let known = found.known.as_ref();
     let hint = match known {
         Some((id, n)) if id == value.trim() => n.clone(),
-        Some((id, n)) => format!("{n}: id {id}."),
-        None => f.pick.hint().to_string(),
+        Some((id, n)) => super::super::i18n::gm_id_hint(n, id),
+        None => super::super::i18n::tr(f.pick.hint()).to_string(),
     };
     if !hint.is_empty() {
         ui.label(egui::RichText::new(hint).size(m.theme.small * 0.9).color(m.theme.color(if known.is_some() {
@@ -466,7 +469,7 @@ fn replies(ui: &mut Ui, m: &super::Modern, g: &gm::Gm) {
         return;
     }
     ui.add_space(8.0);
-    heading(ui, m, "Server replies");
+    heading(ui, m, super::super::i18n::tr("Server replies"));
     kit::scroll(ui, "gm replies", 220.0, |ui| {
         for (_, r) in g.replies.iter().rev() {
             ui.label(
@@ -476,17 +479,19 @@ fn replies(ui: &mut Ui, m: &super::Modern, g: &gm::Gm) {
                     .color(m.theme.color("gold")),
             );
             let ok = r.result == Some(0);
-            ui.label(egui::RichText::new(r.status()).size(m.theme.small).color(if ok || r.result.is_none() {
-                m.theme.color("muted")
-            } else {
-                m.theme.color("hp")
-            }));
+            ui.label(
+                egui::RichText::new(super::super::i18n::tr(r.status()))
+                    .size(m.theme.small)
+                    .color(if ok || r.result.is_none() { m.theme.color("muted") } else { m.theme.color("hp") }),
+            );
             for l in &r.output {
                 ui.label(egui::RichText::new(l).size(m.theme.small).color(m.theme.color("text")));
             }
             if r.cut {
                 ui.label(
-                    egui::RichText::new("(more output was cut off)").size(m.theme.small).color(m.theme.color("muted")),
+                    egui::RichText::new(super::super::i18n::tr("(more output was cut off)"))
+                        .size(m.theme.small)
+                        .color(m.theme.color("muted")),
                 );
             }
             ui.add_space(6.0);
@@ -588,7 +593,12 @@ fn window(p: &mut Panels, g: &gm::Gm, target: Option<u32>) -> Option<Click> {
     let note = format!("GM {}", g.level);
     p.panel(
         "window",
-        Some(Title { icon: Some("icons/system"), text: "Game Master", note: Some(&note), name: false }),
+        Some(Title {
+            icon: Some("icons/system"),
+            text: super::super::i18n::tr("Game Master"),
+            note: Some(&note),
+            name: false,
+        }),
         NAV_W + LIST_W + DETAIL_W + 48.0,
         |ui| {
             ui.horizontal_top(|ui| {
@@ -601,13 +611,15 @@ fn window(p: &mut Panels, g: &gm::Gm, target: Option<u32>) -> Option<Click> {
             ui.add_space(6.0);
             ui.horizontal(|ui| {
                 let b = Btn::default();
-                if kit::clicked(&kit::button(ui, m, "Close", 90.0, b), b) {
+                if kit::clicked(&kit::button(ui, m, super::super::i18n::tr("Close"), 90.0, b), b) {
                     click = Some(Click::Close);
                 }
                 ui.label(
-                    egui::RichText::new("Commands run directly, not through chat. The server checks your level again.")
-                        .size(m.theme.small)
-                        .color(m.theme.color("muted")),
+                    egui::RichText::new(super::super::i18n::tr(
+                        "Commands run directly, not through chat. The server checks your level again.",
+                    ))
+                    .size(m.theme.small)
+                    .color(m.theme.color("muted")),
                 );
             });
         },

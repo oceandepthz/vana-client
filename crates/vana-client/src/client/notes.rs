@@ -354,12 +354,14 @@ impl NotesUi {
     }
 
     pub fn title(&self) -> String {
-        format!("What's New in vana-client {}", self.saved.to.trim_start_matches('v'))
+        super::i18n::notes_title(self.saved.to.trim_start_matches('v'))
     }
 
     pub fn help(&self) -> String {
-        "What changed since your last version. Up / Down, Page Up / Page Down or the wheel scrolls; Enter closes."
-            .into()
+        super::i18n::tr(
+            "What changed since your last version. Up / Down, Page Up / Page Down or the wheel scrolls; Enter closes.",
+        )
+        .into()
     }
 
     fn scroll_by(&mut self, d: f32) -> bool {

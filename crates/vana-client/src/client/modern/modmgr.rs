@@ -309,7 +309,7 @@ fn line(f: &Form, vals: &[String]) -> Result<String, String> {
                     if *optional {
                         continue;
                     }
-                    return Err(format!("Fill in {label}."));
+                    return Err(super::super::i18n::mod_fill_in(label));
                 }
                 out.push(' ');
                 out.push_str(v);
@@ -1143,7 +1143,7 @@ fn edit_row(
         let field = |ui: &mut Ui, width: f32, click: &mut Vec<Click>| {
             let shown = match (typing, waiting) {
                 (Some(t), _) => t.to_string(),
-                (_, true) => "Press a key (Escape: keep, Backspace: none)".to_string(),
+                (_, true) => super::super::i18n::tr("Press a key (Escape: keep, Backspace: none)").to_string(),
                 _ => value.clone(),
             };
             let rect = kit::field(ui, m, &shown, typing.map(|t| t.chars().count()), width, font.clone(), None);
@@ -1169,7 +1169,7 @@ fn edit_row(
                     );
                     field(ui, 130.0, click);
                     let s = Btn { lit: mm.picking == Some(k), cursor: focus && mm.at.sub == 1, off: false };
-                    if kit::clicked(&kit::button(ui, m, "Pick…", 72.0, s), s) {
+                    if kit::clicked(&kit::button(ui, m, super::super::i18n::tr("Pick…"), 72.0, s), s) {
                         click.push(Click::Press(st, 1));
                     }
                 });
@@ -1229,7 +1229,7 @@ fn list(ui: &mut Ui, m: &super::Modern, mm: &ModMgr, updates: &[bool], follow: b
         let r = kit::field(
             ui,
             m,
-            if placeholder { "Search mods" } else { &mm.find },
+            if placeholder { super::super::i18n::tr("Search mods") } else { &mm.find },
             (mm.finding || (mm.focus == Focus::List && !mm.find.is_empty())).then(|| mm.find.chars().count()),
             LIST_W,
             FontId::proportional(m.theme.small),
@@ -1242,9 +1242,9 @@ fn list(ui: &mut Ui, m: &super::Modern, mm: &ModMgr, updates: &[bool], follow: b
         let rows = mm.s.mods_rows(false).0;
         let shown = mm.shown();
         if rows.is_empty() {
-            note(ui, m, "No mods installed yet: Get mods has ours.", "muted");
+            note(ui, m, super::super::i18n::tr("No mods installed yet: Get mods has ours."), "muted");
         } else if shown.is_empty() {
-            note(ui, m, "No mod matches.", "muted");
+            note(ui, m, super::super::i18n::tr("No mod matches."), "muted");
         }
         let cursor = shown.iter().position(|&i| i == mm.sel);
         let tall = ui.ctx().content_rect().height() * 0.45;
@@ -1266,7 +1266,11 @@ fn list(ui: &mut Ui, m: &super::Modern, mm: &ModMgr, updates: &[bool], follow: b
                 let right = pos2(row.rect.max.x - 8.0, row.rect.center().y);
                 let mut room = tag(ui, m, right, *on) + 8.0;
                 if updates.get(i).copied().unwrap_or(false) {
-                    let g = ui.painter().layout_no_wrap("update".into(), font.clone(), m.theme.color("gold"));
+                    let g = ui.painter().layout_no_wrap(
+                        super::super::i18n::t("update", "更新").into(),
+                        font.clone(),
+                        m.theme.color("gold"),
+                    );
                     room += g.size().x + 8.0;
                     ui.painter().galley(pos2(right.x - room, right.y - g.size().y / 2.0), g, Color32::WHITE);
                 }
@@ -1282,7 +1286,7 @@ fn list(ui: &mut Ui, m: &super::Modern, mm: &ModMgr, updates: &[bool], follow: b
         if let Some(st) = mm.s.mods_state().filter(|s| s.updates(true) > 0) {
             ui.add_space(6.0);
             let b = Btn { cursor: mm.focus == Focus::All, off: st.waiting(true) == 0, ..Default::default() };
-            if kit::clicked(&kit::button(ui, m, &format!("Update All ({})", st.updates(true)), LIST_W, b), b) {
+            if kit::clicked(&kit::button(ui, m, &super::super::i18n::mod_update_all(st.updates(true)), LIST_W, b), b) {
                 click.push(Click::UpdateAll);
             }
         }
@@ -1317,9 +1321,11 @@ fn page(
             ui.label(egui::RichText::new(v).size(m.theme.small).color(m.theme.color("muted")));
             let state = mm.s.mods_state();
             let news = match (state.and_then(|s| s.progress(&sel.id)), &sel.update) {
-                (Some(pm), _) => Some(format!("updating: {}%", pm / 10)),
-                (None, Some(_)) if state.is_some_and(|s| s.queued(&sel.id)) => Some("update queued".into()),
-                (None, Some(v)) => Some(format!("{v} is out")),
+                (Some(pm), _) => Some(super::super::i18n::mod_updating_pct(pm / 10)),
+                (None, Some(_)) if state.is_some_and(|s| s.queued(&sel.id)) => {
+                    Some(super::super::i18n::tr("update queued").into())
+                }
+                (None, Some(v)) => Some(super::super::i18n::mod_version_out(v)),
                 _ => None,
             };
             if let Some(n) = news {
@@ -1330,7 +1336,10 @@ fn page(
                 // Right to left: Update (when there is one), Uninstall, OFF, ON.
                 let busy = state.is_some_and(|s| s.progress(&sel.id).is_some() || s.queued(&sel.id));
                 for b in (0..3 + sel.update.is_some() as usize).rev() {
-                    let label = ["ON", "OFF", "Uninstall", "Update"][b];
+                    let label = match b {
+                        3 => super::super::i18n::t("Update", "更新"),
+                        _ => super::super::i18n::tr(["ON", "OFF", "Uninstall"][b]),
+                    };
                     let s = Btn {
                         lit: (b == 0 && sel.on) || (b == 1 && !sel.on),
                         cursor: on_head && mm.at.sub == b,
@@ -1352,15 +1361,22 @@ fn page(
         }
         ui.add_space(6.0);
         if let Some((_, yes)) = mm.s.m_remove {
-            let q = format!("Uninstall {}? Its folder in the mods folder is deleted.", sel.name);
-            if let Some(a) = kit::yes_no(ui, m, &q, ["Yes", "No"], yes, m.theme.small) {
+            let q = super::super::i18n::mod_uninstall_confirm(&sel.name);
+            let yn = [super::super::i18n::tr("Yes"), super::super::i18n::tr("No")];
+            if let Some(a) = kit::yes_no(ui, m, &q, yn, yes, m.theme.small) {
                 click.push(Click::Remove(a));
             }
             return;
         }
         let counts = [sel.rows.len(), sel.forms.len(), sel.perms.len()];
-        let labels: Vec<String> =
-            SUBS.iter().zip(counts).map(|(s, n)| if n == 0 { s.to_string() } else { format!("{s} ({n})") }).collect();
+        let labels: Vec<String> = SUBS
+            .iter()
+            .zip(counts)
+            .map(|(s, n)| {
+                let t = super::super::i18n::tr(s);
+                if n == 0 { t.to_string() } else { format!("{t} ({n})") }
+            })
+            .collect();
         let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
         if let Some(k) = kit::tab_strip(ui, m, "mods subs", &labels, mm.sub, cur(Kind::Subs)) {
             click.push(Click::Set(1, k));
@@ -1371,11 +1387,11 @@ fn page(
             _ => {
                 let rows = if mm.sub == SUB_SETTINGS { &sel.rows } else { &sel.perms };
                 if rows.is_empty() {
-                    let none = if mm.sub == SUB_SETTINGS {
+                    let none = super::super::i18n::tr(if mm.sub == SUB_SETTINGS {
                         "This mod has no settings."
                     } else {
                         "This mod asks for no permissions."
-                    };
+                    });
                     note(ui, m, none, "muted");
                 }
                 kit::scroll(ui, ("mods rows", mm.sub), tall, |ui| {
@@ -1436,7 +1452,7 @@ fn commands(
     click: &mut Vec<Click>,
 ) {
     if sel.forms.is_empty() {
-        note(ui, m, "This mod declares no commands.", "muted");
+        note(ui, m, super::super::i18n::tr("This mod declares no commands."), "muted");
         return;
     }
     let forms_stop = ks.iter().position(|k| *k == Kind::Forms).unwrap_or(2);
@@ -1513,7 +1529,7 @@ fn form(
         let here = mm.focus == Focus::Page && mm.at.stop == st;
         let p = param(f, key);
         let kind = p.map_or("", |p| p.kind.as_str());
-        let mut head = if *optional { format!("{label} (optional)") } else { label.to_string() };
+        let mut head = if *optional { super::super::i18n::mod_field_optional(label) } else { label.to_string() };
         if !kind.is_empty() && kind != "text" {
             head = format!("{head} · {}", kind.replace('_', " "));
         }
@@ -1576,31 +1592,31 @@ fn form(
         let other = mm.other_owner(sel, &f.cmd).is_some();
         let run =
             Btn { cursor: here && mm.at.sub == 0, off: result.is_err() || !sel.on || other, ..Default::default() };
-        if kit::clicked(&kit::button(ui, m, "Run", 0.0, run), run) {
+        if kit::clicked(&kit::button(ui, m, super::super::i18n::tr("Run"), 0.0, run), run) {
             click.push(Click::Press(st, 0));
         }
         let chat = Btn { cursor: here && mm.at.sub == 1, off: result.is_err(), ..Default::default() };
-        if kit::clicked(&kit::button(ui, m, "Put in Chat Line", 0.0, chat), chat) {
+        if kit::clicked(&kit::button(ui, m, super::super::i18n::tr("Put in Chat Line"), 0.0, chat), chat) {
             click.push(Click::Press(st, 1));
         }
     });
     if !sel.on {
-        note(ui, m, "The mod is off: turn it on to run its commands.", "muted");
+        note(ui, m, super::super::i18n::tr("The mod is off: turn it on to run its commands."), "muted");
     } else if let Some(f) = sel.forms.get(mm.form)
         && let Some(owner) = mm.other_owner(sel, &f.cmd)
     {
-        let t = format!("//{} runs {owner}'s command ({owner} was loaded first): Run is off here.", f.cmd);
+        let t = super::super::i18n::mod_other_owner(&f.cmd, &owner);
         note(ui, m, &t, "muted");
     }
     if let Some((_, _, l)) = mm.ran.as_ref().filter(|r| r.0 == sel.id) {
         ui.add_space(8.0);
-        heading(ui, m, "Mod replies");
+        heading(ui, m, super::super::i18n::tr("Mod replies"));
         ui.label(
             egui::RichText::new(l).size(m.theme.small).family(FontFamily::Monospace).color(m.theme.color("muted")),
         );
         kit::scroll(ui, ("mods replies", &sel.id), 160.0, |ui| {
             if replies.is_empty() {
-                note(ui, m, "Nothing printed yet.", "muted");
+                note(ui, m, super::super::i18n::tr("Nothing printed yet."), "muted");
             }
             for r in replies {
                 ui.add(
@@ -1632,13 +1648,13 @@ fn get_mods(
         ui.vertical(|ui| {
             ui.set_width(LIST_W + 16.0 + FORMS_W + 60.0);
             let b = Btn { cursor: row == 0, off: busy.is_some(), ..Default::default() };
-            if kit::clicked(&kit::button(ui, m, "Install from File...", 0.0, b), b) {
+            if kit::clicked(&kit::button(ui, m, super::super::i18n::tr("Install from File..."), 0.0, b), b) {
                 click.push(Click::Get(0));
             }
             if server {
                 let font = FontId::proportional(m.theme.small);
                 let field_focus = row == 1 && mm.get_sub == 0;
-                let (_, rect) = kit::line(ui, m, "Add server", field_focus, follow, |ui| {
+                let (_, rect) = kit::line(ui, m, super::super::i18n::tr("Add server"), field_focus, follow, |ui| {
                     ui.horizontal(|ui| {
                         let caret = mm.catalogue_typing.then(|| mm.catalogue_url.chars().count());
                         let field = kit::field(ui, m, &mm.catalogue_url, caret, 200.0, font.clone(), None);
@@ -1650,12 +1666,12 @@ fn get_mods(
                         }
                         let b_add =
                             Btn { cursor: row == 1 && mm.get_sub == 1, off: busy.is_some(), ..Default::default() };
-                        if kit::clicked(&kit::button(ui, m, "Add", 72.0, b_add), b_add) {
+                        if kit::clicked(&kit::button(ui, m, super::super::i18n::tr("Add"), 72.0, b_add), b_add) {
                             click.push(Click::CatalogueSave);
                         }
                         let b_clr =
                             Btn { cursor: row == 1 && mm.get_sub == 2, off: busy.is_some(), ..Default::default() };
-                        if kit::clicked(&kit::button(ui, m, "Clear", 72.0, b_clr), b_clr) {
+                        if kit::clicked(&kit::button(ui, m, super::super::i18n::tr("Clear"), 72.0, b_clr), b_clr) {
                             click.push(Click::CatalogueClear);
                         }
                     });
@@ -1668,33 +1684,36 @@ fn get_mods(
                 }
             }
             if let Some((slug, pm)) = &busy {
-                note(ui, m, &format!("Installing {slug}: {}%", pm / 10), "gold");
+                note(ui, m, &super::super::i18n::mod_installing_pct(slug, pm / 10), "gold");
             }
             if let Some(e) = state.error.as_ref() {
-                note(ui, m, &format!("The last install failed: {e}"), "hp");
+                note(ui, m, &super::super::i18n::mod_last_install_failed(e), "hp");
             }
             ui.add_space(6.0);
-            if let Some(k) = kit::tab_strip(ui, m, "get mods src", &GET_SRC, server as usize, true) {
+            let get_src = GET_SRC.map(super::super::i18n::tr);
+            if let Some(k) = kit::tab_strip(ui, m, "get mods src", &get_src, server as usize, true) {
                 click.push(Click::GetSource(k));
             }
             kit::scroll(ui, "get mods", tall, |ui| {
                 ui.add_space(4.0);
-                let title = if server { "Server mods" } else { "Standard mods" };
+                let title = super::super::i18n::tr(if server { "Server mods" } else { "Standard mods" });
                 heading(ui, m, title);
                 if list.is_empty() {
                     let text = if server {
                         if s.catalogue_keys.is_empty() {
-                            "Set the server on login or paste a catalogue URL.".into()
+                            super::super::i18n::tr("Set the server on login or paste a catalogue URL.").into()
                         } else if let Some(e) = state.server_list_error.as_ref() {
-                            format!("The server mods could not be read: {e}")
+                            super::super::i18n::mod_server_list_err(e)
                         } else {
-                            "No server catalogue is configured for this server.".into()
+                            super::super::i18n::tr("No server catalogue is configured for this server.").into()
                         }
                     } else {
                         match &state.list_error {
-                            Some(e) => format!("The standard mods could not be read: {e}"),
-                            None if state.loading() => "Reading the list from GitHub...".into(),
-                            None => "No standard mods are listed.".into(),
+                            Some(e) => super::super::i18n::mod_std_list_err(e),
+                            None if state.loading() => {
+                                super::super::i18n::tr("Reading the list from GitHub...").into()
+                            }
+                            None => super::super::i18n::tr("No standard mods are listed.").into(),
                         }
                     };
                     note(ui, m, &text, "muted");
@@ -1708,9 +1727,9 @@ fn get_mods(
                     };
                     let (_, rect) = kit::line(ui, m, &label, row == r, follow, |ui| {
                         let (text, off) = match st {
-                            Some(true) => ("Update", busy.is_some()),
-                            Some(false) => ("Install", busy.is_some()),
-                            None => ("Installed", true),
+                            Some(true) => (super::super::i18n::t("Update", "更新"), busy.is_some()),
+                            Some(false) => (super::super::i18n::tr("Install"), busy.is_some()),
+                            None => (super::super::i18n::tr("Installed"), true),
                         };
                         let b = Btn { cursor: row == r, off, ..Default::default() };
                         if kit::clicked(&kit::button(ui, m, text, 96.0, b), b) {
@@ -1726,13 +1745,18 @@ fn get_mods(
                 }
                 if !offers.is_empty() {
                     ui.add_space(6.0);
-                    heading(ui, m, "Found in the Downloads folder");
+                    heading(ui, m, super::super::i18n::tr("Found in the Downloads folder"));
                 }
                 for (k, o) in offers.iter().enumerate() {
                     let r = headers + list.len() + k;
                     let (_, rect) = kit::line_elided(ui, m, &o.label, row == r, follow, |ui| {
                         let b = Btn { cursor: row == r, off: busy.is_some(), ..Default::default() };
-                        if kit::clicked(&kit::button(ui, m, o.button, 96.0, b), b) {
+                        let btn_label = if o.button == "Update" {
+                            super::super::i18n::t("Update", "更新")
+                        } else {
+                            super::super::i18n::tr(o.button)
+                        };
+                        if kit::clicked(&kit::button(ui, m, btn_label, 96.0, b), b) {
                             click.push(Click::Get(r));
                         }
                     });
@@ -1749,23 +1773,26 @@ fn get_mods(
         let at = hover.unwrap_or(row);
         let d = match at {
             0 => Detail {
-                name: "Install from File".into(),
-                text: "Pick a mod's archive (zip, 7z, rar) or its folder: it is copied into the mods folder, on."
-                    .into(),
+                name: super::super::i18n::tr("Install from File").into(),
+                text: super::super::i18n::tr(
+                    "Pick a mod's archive (zip, 7z, rar) or its folder: it is copied into the mods folder, on.",
+                )
+                .into(),
                 facts: Vec::new(),
             },
             1 if server => Detail {
-                name: "Add server".into(),
-                text: "GitHub repo (owner/repo or URL) with catalogue/mods.json and catalogue/dats.json. Add saves it \
-                    for this server."
-                    .into(),
+                name: super::super::i18n::tr("Add server").into(),
+                text: super::super::i18n::tr(
+                    "GitHub repo (owner/repo or URL) with catalogue/mods.json and catalogue/dats.json. Add saves it for this server.",
+                )
+                .into(),
                 facts: Vec::new(),
             },
             r if r >= get_headers(mm) && r < get_headers(mm) + list.len() => {
                 let (e, _) = &list[r - get_headers(mm)];
-                let mut facts = vec![("Version", e.version.clone())];
+                let mut facts = vec![(super::super::i18n::tr_static("Version"), e.version.clone())];
                 if !e.authors.is_empty() {
-                    facts.push(("By", e.authors.join(", ")));
+                    facts.push((super::super::i18n::tr_static("By"), e.authors.join(", ")));
                 }
                 Detail { name: e.name.clone(), text: crate::modpack::with_commands(&e.description, &e.commands), facts }
             }
@@ -1980,10 +2007,16 @@ fn window(p: &mut Panels, mm: &mut ModMgr, sel: Option<&Sel>, replies: &[&str]) 
     let mut help = String::new();
     p.panel(
         "mods",
-        Some(Title { icon: Some("icons/config"), text: "Mods", note: Some("Vana Client"), name: false }),
+        Some(Title {
+            icon: Some("icons/config"),
+            text: super::super::i18n::tr("Mods"),
+            note: Some("Vana Client"),
+            name: false,
+        }),
         LIST_W + 16.0 + PAGE_W,
         |ui| {
-            if let Some(k) = kit::tab_strip(ui, m, "mods tabs", &TABS, mm.tab, false) {
+            let tabs = TABS.map(super::super::i18n::tr);
+            if let Some(k) = kit::tab_strip(ui, m, "mods tabs", &tabs, mm.tab, false) {
                 click.push(Click::Tab(k));
             }
             let browsing = mm.s.mods_state().is_some_and(|s| s.browse.is_some());
@@ -2012,7 +2045,7 @@ fn window(p: &mut Panels, mm: &mut ModMgr, sel: Option<&Sel>, replies: &[&str]) 
                                 None => {
                                     ui.vertical(|ui| {
                                         ui.set_width(PAGE_W);
-                                        note(ui, m, "Pick a mod at the left.", "muted");
+                                        note(ui, m, super::super::i18n::tr("Pick a mod at the left."), "muted");
                                     });
                                 }
                             }
@@ -2022,10 +2055,10 @@ fn window(p: &mut Panels, mm: &mut ModMgr, sel: Option<&Sel>, replies: &[&str]) 
                     1 => {
                         let mut pages = mm.get_pages.take();
                         get_mods(ui, m, mm, &mm.s, mm.get_row, follow, &mut pages, &mut click);
-                        help =
-                            "Up / Down: a mod. Page Up / Down: scroll its details. Enter: install it (or update it). \
-                                Tab: the next tab. Escape: close."
-                                .into();
+                        help = super::super::i18n::tr(
+                            "Up / Down: a mod. Page Up / Down: scroll its details. Enter: install it (or update it). Tab: the next tab. Escape: close.",
+                        )
+                        .into();
                     }
                     _ => {
                         let cat = config::ModsCatalogue { server: mm.dat_source == ListSource::Server, dual: true };
@@ -2040,8 +2073,8 @@ fn window(p: &mut Panels, mm: &mut ModMgr, sel: Option<&Sel>, replies: &[&str]) 
                             });
                             ui.add_space(16.0);
                             let d = config::row_detail(&mm.s, mm.s.m_mods.0, &cat).unwrap_or_else(|| Detail {
-                                name: "DATs".into(),
-                                text: config::DATS_HELP.into(),
+                                name: super::super::i18n::tr("DATs").into(),
+                                text: super::super::i18n::tr(config::DATS_HELP).into(),
                                 facts: Vec::new(),
                             });
                             config::details(ui, m, &d);
@@ -2053,7 +2086,7 @@ fn window(p: &mut Panels, mm: &mut ModMgr, sel: Option<&Sel>, replies: &[&str]) 
             ui.add_space(6.0);
             ui.horizontal(|ui| {
                 let b = Btn::default();
-                if kit::clicked(&kit::button(ui, m, "Close", 90.0, b), b) {
+                if kit::clicked(&kit::button(ui, m, super::super::i18n::tr("Close"), 90.0, b), b) {
                     click.push(Click::Close);
                 }
                 ui.add(
@@ -2068,55 +2101,67 @@ fn window(p: &mut Panels, mm: &mut ModMgr, sel: Option<&Sel>, replies: &[&str]) 
 
 /// Installed's help line: the cursor's.
 fn installed_help(mm: &ModMgr, sel: Option<&Sel>, ks: &[Kind]) -> String {
-    let Some(sel) = sel else { return "Type to search. Up / Down: a mod. Tab: the next tab. Escape: close.".into() };
+    let Some(sel) = sel else {
+        return super::super::i18n::tr("Type to search. Up / Down: a mod. Tab: the next tab. Escape: close.").into();
+    };
     if mm.s.m_remove.is_some() {
-        return "Left / Right: Yes or No. Enter: answer. Escape: No.".into();
+        return super::super::i18n::tr("Left / Right: Yes or No. Enter: answer. Escape: No.").into();
     }
     if mm.focus == Focus::List {
-        return "Type to search. Up / Down: a mod. Enter or Right: its page. Tab: the next tab. Escape: close.".into();
+        return super::super::i18n::tr(
+            "Type to search. Up / Down: a mod. Enter or Right: its page. Tab: the next tab. Escape: close.",
+        )
+        .into();
     }
     if mm.focus == Focus::All {
-        return "Enter: update every mod with a newer version, one after another; a mod that is on restarts on it. Up: \
-                back to the list."
-            .into();
+        return super::super::i18n::tr(
+            "Enter: update every mod with a newer version, one after another; a mod that is on restarts on it. Up: back to the list.",
+        )
+        .into();
     }
     if mm.field.is_some() {
-        return "Type the value. Tab: the next field. Enter or Escape: done.".into();
+        return super::super::i18n::tr("Type the value. Tab: the next field. Enter or Escape: done.").into();
     }
     if mm.editing.is_some() {
-        return "Type the value. Enter: keep it. Escape: leave it as it was.".into();
+        return super::super::i18n::tr("Type the value. Enter: keep it. Escape: leave it as it was.").into();
     }
     if mm.listening.is_some() {
-        return "Press the key, with Ctrl, Alt or Shift if you like. Backspace: no key. Escape: leave it as it was."
-            .into();
+        return super::super::i18n::tr(
+            "Press the key, with Ctrl, Alt or Shift if you like. Backspace: no key. Escape: leave it as it was.",
+        )
+        .into();
     }
     let rows = if mm.sub == SUB_SETTINGS { &sel.rows } else { &sel.perms };
     match ks.get(mm.at.stop) {
         Some(Kind::Header) => match &sel.update {
-            Some(v) => format!(
-                "ON starts the mod at once, OFF stops it. Uninstall deletes its folder. Update gets version {v} from \
-                 GitHub; a mod that is on restarts on it."
-            ),
-            None => "ON starts the mod at once, OFF stops it. Uninstall deletes its folder.".into(),
+            Some(v) => super::super::i18n::mod_header_help_update(v),
+            None => {
+                super::super::i18n::tr("ON starts the mod at once, OFF stops it. Uninstall deletes its folder.").into()
+            }
         },
-        Some(Kind::Subs) => "Left / Right: Settings, Commands or Permissions. Escape: back to the list.".into(),
+        Some(Kind::Subs) => {
+            super::super::i18n::tr("Left / Right: Settings, Commands or Permissions. Escape: back to the list.").into()
+        }
         Some(Kind::Row(r)) => rows.get(*r).map_or(String::new(), |r| {
-            let how = match r.edit {
+            let how = super::super::i18n::tr(match r.edit {
                 Edit::Choice => "Left / Right: change it.",
                 Edit::Text => "Enter: type it.",
                 Edit::Colour => "Enter: type it as #RRGGBB. Right, then Enter: the colour picker.",
                 Edit::Key => "Enter, then press the key.",
-            };
+            });
             if r.help.is_empty() { how.into() } else { format!("{} {how}", r.help) }
         }),
-        Some(Kind::Forms) => sel.forms.get(mm.form).map_or(String::new(), |f| format!("{} Enter: fill it in.", f.help)),
-        Some(Kind::Field(_)) => {
-            "Enter: type in it; Left / Right then Enter: a suggestion. Run types the line as the chat line would."
-                .into()
+        Some(Kind::Forms) => {
+            sel.forms.get(mm.form).map_or(String::new(), |f| super::super::i18n::mod_form_enter_help(&f.help))
         }
-        Some(Kind::Run) => {
-            "Run types the line for you, as if typed in the chat line; the mod's replies show here.".into()
-        }
+        Some(Kind::Field(_)) => super::super::i18n::tr(
+            "Enter: type in it; Left / Right then Enter: a suggestion. Run types the line as the chat line would.",
+        )
+        .into(),
+        Some(Kind::Run) => super::super::i18n::tr(
+            "Run types the line for you, as if typed in the chat line; the mod's replies show here.",
+        )
+        .into(),
         None => String::new(),
     }
 }

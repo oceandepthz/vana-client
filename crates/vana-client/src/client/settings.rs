@@ -312,65 +312,63 @@ const NR_NEEDS: &str = "Neural Rendering runs NVIDIA's DLSS 5 neural rendering n
 /// as it wrote them). `modern`: the in-game file picker is offered.
 fn neural_row(r: &mut Row, modern: bool) {
     use super::neural::State;
+    r.help = super::i18n::tr(&r.help).to_string();
     let (state, found, scanning, restart, last) = super::neural::view();
     let on_off = || OFF_ON.iter().map(|c| (c.0, c.1.to_string())).collect::<Vec<_>>();
     let mb = |b: u64| format!("{:.1}", b as f64 / 1_000_000.0);
     let mut help = String::new();
     r.choices = match &state {
         State::Unavailable(e) => {
-            help = format!(" Unavailable here: {}", sentence(e));
+            help = super::i18n::nr_unavailable(&sentence(e));
             vec![(NR_BUSY, "Unavailable".into())]
         }
         State::Absent => {
-            help = " Turning it on downloads the engine (12 MB) from this release.".into();
+            help = super::i18n::tr(" Turning it on downloads the engine (12 MB) from this release.").into();
             on_off()
         }
         // The classic page's buttons are narrow: short captions, the rest in the help.
         State::Downloading(done, all) if !modern => {
-            help = format!(" Downloading the engine: {} of {} MB.", mb(*done), mb(*all));
+            help = super::i18n::nr_downloading_classic(&mb(*done), &mb(*all));
             vec![(NR_BUSY, format!("{} / {} MB", mb(*done), mb(*all)))]
         }
-        State::Downloading(done, all) => vec![(NR_BUSY, format!("Downloading {} of {} MB", mb(*done), mb(*all)))],
+        State::Downloading(done, all) => vec![(NR_BUSY, super::i18n::nr_downloading_modern(&mb(*done), &mb(*all)))],
         State::NotInRelease => {
-            help = " The engine is not in this release.".into();
+            help = super::i18n::tr(" The engine is not in this release.").into();
             vec![(NR_BUSY, if modern { "Not in This Release" } else { "Not Here" }.into())]
         }
         State::NeedsDll => {
             // Shown: look again for a DLL dropped in (at most every few seconds).
             super::neural::scan_soon();
-            help = format!(" {NR_NEEDS}");
+            help = format!(" {}", super::i18n::tr(NR_NEEDS));
             let mut c = Vec::new();
             if let Some(f) = found.first() {
-                c.push((NR_USE, if modern { format!("Use the One in {}", f.game) } else { "Use It".into() }));
+                c.push((NR_USE, if modern { super::i18n::nr_use_in_game(&f.game) } else { "Use It".into() }));
                 if !modern {
-                    help += &format!(" Use It: the one in {}.", f.game);
+                    help += &super::i18n::nr_use_it_help(&f.game);
                 }
                 help += &format!(" {}", sentence(&f.note));
                 if found.len() > 1 {
                     let others: Vec<&str> = found[1..].iter().map(|f| f.game.as_str()).collect();
-                    help += &format!(" Also in: {}.", others.join(", "));
+                    help += &super::i18n::nr_also_in(&others.join(", "));
                 }
             } else if scanning {
-                help += " Looking in your Steam games...";
+                help += super::i18n::tr(" Looking in your Steam games...");
             }
             if modern {
                 c.push((NR_PICK, "Choose File...".into()));
             }
             c.push((NR_FOLDER, "Open Folder".into()));
-            help += &format!(
-                " Or put the DLL (or a zip holding it) in {}: it is found there.",
-                super::neural::drop_folder().display()
-            );
+            help += &super::i18n::nr_drop_folder(&super::neural::drop_folder().display().to_string());
             if let Some(why) = &last {
                 help += &format!(" {}", sentence(why));
             }
             c
         }
         State::Making(f) if !modern => {
-            help = " Making the model from the DLL.".into();
-            vec![(NR_BUSY, format!("Model {:.0}%", f * 100.0))]
+            help = super::i18n::tr(" Making the model from the DLL.").into();
+            vec![(NR_BUSY, super::i18n::nr_making_classic(f * 100.0))]
         }
-        State::Making(f) => vec![(NR_BUSY, format!("Making the Model: {:.0}%", f * 100.0))],
+        State::Making(f) => vec![(NR_BUSY, super::i18n::nr_making_modern(f * 100.0))],
         State::Ready(msg) => {
             if !msg.trim().is_empty() {
                 help = format!(" {}", sentence(msg));
@@ -383,7 +381,7 @@ fn neural_row(r: &mut Row, modern: bool) {
         }
     };
     if restart && matches!(state, State::Ready(_) | State::NeedsDll) {
-        help += " Downloaded: restart vana-client to turn it on.";
+        help += super::i18n::tr(" Downloaded: restart vana-client to turn it on.");
     }
     r.help += &help;
 }
@@ -1941,13 +1939,14 @@ impl SettingsUi {
 
     fn row_help(&self, r: &Row) -> String {
         let when = super::i18n::when_note(r.when == When::NextZone, r.when == When::Restart);
-        let warn = if self.warns(r) { format!("{WARNING} ") } else { String::new() };
+        let warn = if self.warns(r) { format!("{} ", super::i18n::tr(WARNING)) } else { String::new() };
         let why = match r.val {
             Val::MaterialMaps if !crate::material::gpu_supported() => {
-                " Unavailable here: the GPU (or the OpenGL backend) has no BC texture compression.".to_string()
+                super::i18n::tr(" Unavailable here: the GPU (or the OpenGL backend) has no BC texture compression.")
+                    .to_string()
             }
             Val::Upscaler => match (crate::render::upscale::status(1), crate::render::upscale::status(2)) {
-                (Err(e), _) => format!(" Unavailable here: {e}."),
+                (Err(e), _) => super::i18n::upscaler_unavailable(e),
                 (Ok(()), Err(e)) => format!(" {e}."),
                 _ => String::new(),
             },
@@ -2604,27 +2603,30 @@ impl SettingsUi {
     fn modern_mods_help(&self) -> String {
         let lua = self.lua_page();
         if self.mods_ui.as_ref().is_some_and(|m| m.browse.is_some()) {
-            return if lua {
+            return super::i18n::tr(if lua {
                 "Enter: open the folder, or install the Lua mod's folder or archive (zip, 7z, rar). Escape: back."
             } else {
                 "Enter: open the folder, or install the archive (zip, 7z, rar). Escape: back."
-            }
+            })
             .into();
         }
         let n = self.on_page().len();
         match self.m_mods {
-            (0, _) => "Left / Right or Tab: another page of settings.".into(),
-            (1, _) if lua => {
-                "Pick a Lua mod's archive (zip, 7z, rar) or folder to install. It starts at the next login.".into()
+            (0, _) => super::i18n::tr("Left / Right or Tab: another page of settings.").into(),
+            (1, _) if lua => super::i18n::tr(
+                "Pick a Lua mod's archive (zip, 7z, rar) or folder to install. It starts at the next login.",
+            )
+            .into(),
+            (1, _) => {
+                super::i18n::tr("Pick a DAT pack archive (zip, 7z, rar) to install. Takes effect on restart.").into()
             }
-            (1, _) => "Pick a DAT pack archive (zip, 7z, rar) to install. Takes effect on restart.".into(),
-            (st, b) if st >= 2 && st - 2 < n => match (b, lua) {
+            (st, b) if st >= 2 && st - 2 < n => super::i18n::tr(match (b, lua) {
                 (0, true) => "This mod on or off. Takes effect at the next login.",
                 (0, false) => "This pack on or off. Takes effect on restart.",
                 (1 | 2, _) => "A higher pack's textures win over a lower one's. Takes effect on restart.",
                 (_, true) => "Deletes this mod's folder. Its settings and saved data are kept.",
                 _ => "Deletes this pack's folder.",
-            }
+            })
             .into(),
             (st, _) => self
                 .offers(self.lua_page(), false)
@@ -2638,24 +2640,19 @@ impl SettingsUi {
         let n = self.on_page().len();
         let m = self.mods_ui.as_ref();
         match self.row.checked_sub(1) {
-            None => "Left / Right: another page of settings.".into(),
+            None => super::i18n::tr("Left / Right: another page of settings.").into(),
             Some(_) if m.is_some_and(|m| m.held.is_some()) => {
-                "Up / Down: move the pack. Enter: place it here. Escape: put it back.".into()
+                super::i18n::tr("Up / Down: move the pack. Enter: place it here. Escape: put it back.").into()
             }
             Some(_) if m.and_then(|m| m.error.as_ref()).is_some() => {
-                format!("The last install failed: {}", m.and_then(|m| m.error.clone()).unwrap_or_default())
+                super::i18n::mod_last_install_failed(&m.and_then(|m| m.error.clone()).unwrap_or_default())
             }
             Some(i) if i < n && self.lua_page() => match self.mod_update(i) {
-                Some(v) if self.col >= 2 => {
-                    format!("Update downloads version {v} from GitHub. A mod that is on restarts on it.")
-                }
-                Some(v) => format!("A Lua mod: ON / OFF. Version {v} is out: Update gets it."),
-                None => "A Lua mod: ON / OFF. Takes effect at the next login.".into(),
+                Some(v) if self.col >= 2 => super::i18n::mod_classic_update_help(v),
+                Some(v) => super::i18n::mod_classic_version_out(v),
+                None => super::i18n::tr("A Lua mod: ON / OFF. Takes effect at the next login.").into(),
             },
-            Some(i) if i < n => format!(
-                "DAT pack {} of {n}: a higher one's textures win. ON / OFF, or Move it. Takes effect on restart.",
-                i + 1
-            ),
+            Some(i) if i < n => super::i18n::mod_classic_dat_pack_help(i + 1, n),
             Some(i) => self.offers(self.lua_page(), false).into_iter().nth(i - n).map_or_else(String::new, |o| o.help),
         }
     }

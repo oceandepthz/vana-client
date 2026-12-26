@@ -129,27 +129,27 @@ impl Command {
             let v = vals[i];
             if last.is_none_or(|l| i > l) {
                 if !f.optional {
-                    return Err((i, format!("{} is needed.", f.label)));
+                    return Err((i, super::i18n::gm_err_needed(&f.label)));
                 }
                 continue;
             }
             if v.is_empty() {
-                return Err((i, format!("Fill {} too: the server reads the fields in order.", f.label)));
+                return Err((i, super::i18n::gm_err_order(&f.label)));
             }
             let lone = self.fields.len() == 1 && self.whole_line();
             if !lone && v.contains(char::is_whitespace) {
-                return Err((i, format!("{} can't contain spaces.", f.label)));
+                return Err((i, super::i18n::gm_err_spaces(&f.label)));
             }
             let int = !self.whole_line() && self.types.as_bytes().get(i) == Some(&b'i');
             if int && v.parse::<i64>().is_err() {
-                return Err((i, format!("{} must be a whole number.", f.label)));
+                return Err((i, super::i18n::gm_err_whole_number(&f.label)));
             }
             parts.push(v);
         }
         let line = parts.join(" ");
         let bytes = crate::dat::font::encode_sjis(&line).len();
         if bytes > MAX_LINE {
-            return Err((last.unwrap_or(0), format!("Too long: {bytes} bytes, the packet holds {MAX_LINE}.")));
+            return Err((last.unwrap_or(0), super::i18n::gm_err_too_long(bytes, MAX_LINE)));
         }
         Ok(line)
     }

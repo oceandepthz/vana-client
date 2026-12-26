@@ -358,7 +358,10 @@ impl PadCfg {
         let mut maps = self.maps();
         let tab = self.tab.min(1);
         if assign(&mut maps[tab], r, cap, tab == 0) {
-            self.note = format!("{}: {}.", r.label, name_of(maps[tab][r.pos], cap.di));
+            self.note = super::i18n::pad_note_assigned(
+                super::i18n::tr(r.label),
+                &super::i18n::pad_input_name(maps[tab][r.pos], cap.di),
+            );
             self.listening = None;
             self.store(maps);
             return true;
@@ -366,7 +369,7 @@ impl PadCfg {
         let left = left - dt;
         self.listening = (left > 0.0).then_some(left);
         if self.listening.is_none() {
-            self.note = "Nothing pressed: left as it was.".into();
+            self.note = super::i18n::tr("Nothing pressed: left as it was.").into();
         }
         false
     }
@@ -382,20 +385,20 @@ impl PadCfg {
         {
             maps[tab][pair] = -1;
         }
-        self.note = format!("{}: unassigned.", r.label);
+        self.note = super::i18n::pad_note_unassigned(super::i18n::tr(r.label));
         self.store(maps);
     }
 
     /// FFXiPadConfig's XInput setup (its "XInput" predefined setup, the default).
     pub fn defaults(&mut self) {
-        self.note = "The XInput setup.".into();
+        self.note = super::i18n::tr("The XInput setup.").into();
         self.store([parse(gamepad::DEFAULT_PADSIN), parse(gamepad::DEFAULT_PADEXSIN)]);
     }
 
     pub fn copy(&mut self) {
         let [main, mut alt] = self.maps();
         copy_assignment(&main, &mut alt);
-        self.note = "Copied the button settings to the unassigned combination settings.".into();
+        self.note = super::i18n::tr("Copied the button settings to the unassigned combination settings.").into();
         self.store([main, alt]);
     }
 }
