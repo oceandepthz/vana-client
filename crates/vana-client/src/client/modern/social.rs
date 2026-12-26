@@ -4,8 +4,8 @@
 
 use super::super::game_ui::GameUi;
 use super::super::{
-    World, arealist, bazaar, friendlist, helpdesk, levelsync, linklist, linkshell, moogle, partymenu, polmail, region,
-    search, searchmenu, viewhouse,
+    World, arealist, bazaar, friendlist, helpdesk, i18n, levelsync, linklist, linkshell, moogle, partymenu, polmail,
+    region, search, searchmenu, viewhouse,
 };
 use super::{MenuWin, Panels, Title};
 use crate::inventory::ItemInfo;
@@ -28,7 +28,7 @@ fn rows(m: &super::Modern, gu: &GameUi, v: &MenuWin) -> Vec<(u16, String)> {
                 .or_else(|| gu.child_caption(v.name, e.id))
                 .or_else(|| gu.focus_text(v.name, e.id)[1].clone())
                 .unwrap_or_default();
-            (e.id, super::super::i18n::tr(&name).to_string())
+            (e.id, i18n::tr(&name).to_string())
         })
         .collect()
 }
@@ -45,23 +45,21 @@ pub(super) fn column(ui: &mut Ui, m: &super::Modern, gu: &GameUi, v: &MenuWin, f
         ui.set_width(COL_W);
         let t = title(gu, v);
         // The panel already carries the page's name; a window's title shows when it adds something.
-        if !t.is_empty()
-            && !matches!(
-                t.as_str(),
-                "Party"
-                    | "Search"
-                    | "Linkshell"
-                    | "Set Bazaar"
-                    | "Region Info"
-                    | "Synthesis"
-                    | "MacroPalette"
-                    | "Unity"
-                    | "Chat"
-                    | "Equipment"
-                    | "Map"
-                    | "Wide Scan"
-            )
-        {
+        const SUPPRESS: [&str; 12] = [
+            "Party",
+            "Search",
+            "Linkshell",
+            "Set Bazaar",
+            "Region Info",
+            "Synthesis",
+            "MacroPalette",
+            "Unity",
+            "Chat",
+            "Equipment",
+            "Map",
+            "Wide Scan",
+        ];
+        if !t.is_empty() && !SUPPRESS.iter().any(|&k| t == k || t == i18n::tr(k)) {
             ui.label(
                 egui::RichText::new(t)
                     .size(m.theme.small)
@@ -163,7 +161,7 @@ fn area_column(ui: &mut Ui, m: &super::Modern, gu: &GameUi, a: &arealist::AreaLi
     let mut click = None;
     ui.vertical(|ui| {
         ui.set_width(AREA_W);
-        let t = gu.focus_text(arealist::WINDOW, 0)[1].clone().unwrap_or_else(|| "Area".into());
+        let t = gu.focus_text(arealist::WINDOW, 0)[1].clone().unwrap_or_else(|| i18n::tr("Area").into());
         ui.label(
             egui::RichText::new(t)
                 .size(m.theme.small)
@@ -268,14 +266,10 @@ fn person(
     } else {
         [job(r.job.0, r.level.0), job(r.job.1, r.level.1)].into_iter().flatten().collect::<Vec<_>>().join("/")
     };
-    let race = RACES.get(r.race as usize).filter(|_| r.job.0 != 0x17 && r.job.1 != 0x17).copied().unwrap_or("");
-    let rank = format!("Rank {}", r.rank.max(1));
-    let who = [race, NATIONS.get(r.nation as usize).copied().unwrap_or(""), &rank]
-        .iter()
-        .filter(|s| !s.is_empty())
-        .copied()
-        .collect::<Vec<_>>()
-        .join("  ");
+    let race = RACES.get(r.race as usize).filter(|_| r.job.0 != 0x17 && r.job.1 != 0x17).map_or("", |s| i18n::tr(s));
+    let rank = i18n::social_rank(r.rank.max(1));
+    let nation = NATIONS.get(r.nation as usize).map_or("", |n| i18n::tr(n));
+    let who = [race, nation, &rank].iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join("  ");
     let zone = if r.zone != w.pos_zone {
         crate::dat::font::plain(&crate::dat::font::decode_sjis(&gu.area_name(r.zone)))
     } else {
@@ -593,9 +587,9 @@ fn results(p: &mut Panels, w: &mut World, gu: &GameUi) {
     let header = if res.failed {
         bt.as_ref().and_then(|b| b.group7(0x65)).unwrap_or_default()
     } else if res.busy {
-        "Searching...".to_string()
+        i18n::tr("Searching...").to_string()
     } else {
-        format!("{} found", res.total)
+        i18n::social_search_found(res.total.into())
     };
     let rows = res
         .rows
@@ -622,12 +616,12 @@ fn results(p: &mut Panels, w: &mut World, gu: &GameUi) {
                     .or_else(|| gu.child_caption(window, c))
                     .or_else(|| gu.focus_text(window, c)[1].clone())
                     .unwrap_or_default();
-                (c, name, r.is_some_and(|r| search::option_on(w, res, c, r)))
+                (c, i18n::tr(&name).to_string(), r.is_some_and(|r| search::option_on(w, res, c, r)))
             })
             .collect()
     });
-    let title = gu.title_msg(res.title).unwrap_or_else(|| "Search".into());
-    let note = if res.mode == 3 { "" } else { "Refine" };
+    let title = gu.title_msg(res.title).unwrap_or_else(|| i18n::tr("Search").into());
+    let note = if res.mode == 3 { "" } else { i18n::tr("Refine") };
     let v = People {
         id: "results",
         title: &title,
@@ -695,7 +689,7 @@ fn friends(p: &mut Panels, w: &mut World, gu: &GameUi) {
         _ => None,
     };
     if let Some(v) = menu {
-        let title = gu.focus_text(v.name, 0)[1].clone().unwrap_or_else(|| "Friend List".into());
+        let title = gu.focus_text(v.name, 0)[1].clone().unwrap_or_else(|| i18n::tr("Friend List").into());
         let mut got = None;
         p.panel(
             "window",
@@ -717,10 +711,11 @@ fn friends(p: &mut Panels, w: &mut World, gu: &GameUi) {
                 icon: None,
                 name: m
                     .caption(gu, "menu    windowps", friendlist::BARS[c as usize])
-                    .unwrap_or_else(|| "Block List".into()),
+                    .map(|s| i18n::tr(&s).to_string())
+                    .unwrap_or_else(|| i18n::tr("Block List").into()),
                 colour: m.theme.color("gold"),
                 jobs: String::new(),
-                who: if w.friends.hidden[c as usize] { "[Hidden]".into() } else { String::new() },
+                who: if w.friends.hidden[c as usize] { i18n::tr("[Hidden]").into() } else { String::new() },
                 zone: String::new(),
             },
             friendlist::Row::Entry(i) => {
@@ -752,13 +747,11 @@ fn friends(p: &mut Panels, w: &mut World, gu: &GameUi) {
         let off = friendlist::mes_off(w);
         (1..=3)
             .map(|c| {
-                (
-                    c,
-                    gu.child_caption(friendlist::MES, c)
-                        .or_else(|| gu.focus_text(friendlist::MES, c)[1].clone())
-                        .unwrap_or_default(),
-                    !off.contains(&c),
-                )
+                let raw = gu
+                    .child_caption(friendlist::MES, c)
+                    .or_else(|| gu.focus_text(friendlist::MES, c)[1].clone())
+                    .unwrap_or_default();
+                (c, i18n::tr(&raw).to_string(), !off.contains(&c))
             })
             .collect()
     });
@@ -805,8 +798,11 @@ fn friends(p: &mut Panels, w: &mut World, gu: &GameUi) {
 fn messages(p: &mut Panels, w: &mut World, gu: &GameUi) {
     let m = p.m;
     if let Some((text, naming)) = polmail::line_view(w) {
-        let label =
-            if naming { w.battle.as_ref().and_then(|b| b.group9(0x22)).unwrap_or_default() } else { "Message".into() };
+        let label = if naming {
+            w.battle.as_ref().and_then(|b| b.group9(0x22)).unwrap_or_default()
+        } else {
+            i18n::tr("Message").into()
+        };
         let screen = p.ctx.content_rect();
         let edge = m.chat_edge.get().filter(|c| !c.1).map_or(screen.max.y, |(r, _)| r.min.y).min(screen.max.y);
         let h = m.rects.borrow().get("msgline").map_or(80.0, |r| r.height());
@@ -834,7 +830,7 @@ fn messages(p: &mut Panels, w: &mut World, gu: &GameUi) {
             name: polmail::from_name(w, ml),
             colour: m.theme.color("text"),
             jobs: polmail::type_label(ml.header.kind).into(),
-            who: format!("To {me}"),
+            who: i18n::social_mail_to(&me),
             zone: polmail::date(w, ml.header.date),
         })
         .collect();
@@ -844,20 +840,17 @@ fn messages(p: &mut Panels, w: &mut World, gu: &GameUi) {
         let off = polmail::read_off(w);
         (1..=4)
             .map(|c| {
-                (
-                    c,
-                    gu.child_caption(name, c).or_else(|| gu.focus_text(name, c)[1].clone()).unwrap_or_default(),
-                    !off.contains(&c),
-                )
+                let raw = gu.child_caption(name, c).or_else(|| gu.focus_text(name, c)[1].clone()).unwrap_or_default();
+                (c, i18n::tr(&raw).to_string(), !off.contains(&c))
             })
             .collect()
     });
-    let title = gu.title_msg(0x52).unwrap_or_else(|| "Messages".into());
+    let title = gu.title_msg(0x52).unwrap_or_else(|| i18n::tr("Messages").into());
     let v = People {
         id: "msglist",
         title: &title,
         icon: "icons/party",
-        header: Some(("Messages".into(), "")),
+        header: Some((i18n::tr("Messages").into(), "")),
         empty: None,
         rows: people_rows,
         cursor,
@@ -903,7 +896,7 @@ fn link_list(p: &mut Panels, w: &mut World, gu: &GameUi) {
         })
         .collect();
     let empty = v.empty.clone();
-    let title = gu.title_msg(0x47).unwrap_or_else(|| "Linkshell".into());
+    let title = gu.title_msg(0x47).unwrap_or_else(|| i18n::tr("Linkshell").into());
     let pv = People {
         id: "linklist",
         title: &title,
@@ -913,7 +906,7 @@ fn link_list(p: &mut Panels, w: &mut World, gu: &GameUi) {
         rows,
         cursor: v.cursor,
         focused: v.focused,
-        opts: v.acts.clone(),
+        opts: v.acts.iter().map(|(c, n, on)| (*c, i18n::tr(n).to_string(), *on)).collect(),
         opt_sel: v.act_sel,
     };
     let mut found = crowd_found(p, w, Crowd::Links);
@@ -957,8 +950,8 @@ fn level_sync(p: &mut Panels, w: &mut World, gu: &GameUi) {
             pr
         })
         .collect();
-    let empty = if l.busy { Some("Please wait...".to_string()) } else { None };
-    let title = gu.title_msg(0x95).unwrap_or_else(|| "Level Sync".into());
+    let empty = if l.busy { Some(i18n::tr("Please wait...").to_string()) } else { None };
+    let title = gu.title_msg(0x95).unwrap_or_else(|| i18n::tr("Level Sync").into());
     let pv = People {
         id: "levelsync",
         title: &title,
@@ -1146,7 +1139,7 @@ fn naming(p: &mut Panels, w: &mut World, gu: &GameUi, nm: &linkshell::Naming) {
     let mut out = (None, None);
     p.panel(
         "window",
-        Some(Title { icon: Some("icons/linkshell"), text: "New Linkshell", note: None, name: false }),
+        Some(Title { icon: Some("icons/linkshell"), text: i18n::tr("New Linkshell"), note: None, name: false }),
         NAME_W + 44.0,
         |ui| {
             out = naming_body(ui, m, &v, icon, focused);
@@ -1190,7 +1183,8 @@ pub(super) fn naming_body(
             }
         }
         ui.add_space(6.0);
-        let (text, c) = if nm.name.is_empty() { ("No name yet", m.theme.color("muted")) } else { (nm.name, swatch) };
+        let (text, c) =
+            if nm.name.is_empty() { (i18n::tr("No name yet"), m.theme.color("muted")) } else { (nm.name, swatch) };
         ui.label(egui::RichText::new(text).size(m.theme.title).family(FontFamily::Name(super::STRONG.into())).color(c));
     });
     ui.add_space(10.0);
@@ -1215,9 +1209,10 @@ pub(super) fn naming_body(
         2..=4 => "Left / Right change it, Enter keeps it, Escape puts it back.",
         _ => "Click the name to type it; pick the shell's colour below.",
     };
-    ui.label(egui::RichText::new(hint).size(m.theme.small).color(m.theme.color("muted")));
+    ui.label(egui::RichText::new(i18n::tr(hint)).size(m.theme.small).color(m.theme.color("muted")));
     ui.add_space(8.0);
-    for (k, heading) in ["Red", "Green", "Blue"].into_iter().enumerate() {
+    for (k, heading) in [i18n::t("Red", "赤"), i18n::t("Green", "緑"), i18n::t("Blue", "青")].into_iter().enumerate()
+    {
         let c = k as u8 + 2;
         let focus = focused && (nm.edit == c || on(c as u16));
         let (got, _) =
@@ -1230,11 +1225,11 @@ pub(super) fn naming_body(
     ui.add_space(8.0);
     ui.horizontal(|ui| {
         let ok = super::kit::Btn { cursor: on(5), off: nm.name.is_empty(), lit: false };
-        if super::kit::clicked(&super::kit::button(ui, m, "OK", 110.0, ok), ok) {
+        if super::kit::clicked(&super::kit::button(ui, m, i18n::tr("OK"), 110.0, ok), ok) {
             pick = Some(5);
         }
         let cancel = super::kit::Btn { cursor: focused && nm.edit == 0 && nm.sel > 5, ..Default::default() };
-        if super::kit::button(ui, m, "Cancel", 110.0, cancel).clicked() {
+        if super::kit::button(ui, m, i18n::tr("Cancel"), 110.0, cancel).clicked() {
             pick = Some(6);
         }
     });
@@ -1296,7 +1291,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
         let mut got = None;
         p.panel(
             "window",
-            Some(Title { icon: Some("icons/mog_house"), text: "Moogle", note: None, name: false }),
+            Some(Title { icon: Some("icons/mog_house"), text: i18n::tr("Moogle"), note: None, name: false }),
             width(wins.len()),
             |ui| {
                 got = stack(ui, m, gu, &wins, focused);
@@ -1321,7 +1316,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
         let mut got = None;
         p.panel(
             "window",
-            Some(Title { icon: Some("icons/find"), text: "Region Info", note: None, name: false }),
+            Some(Title { icon: Some("icons/find"), text: i18n::tr("Region Info"), note: None, name: false }),
             width(1),
             |ui| {
                 got = stack(ui, m, gu, std::slice::from_ref(&v), focused);
@@ -1344,7 +1339,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
         let mut got = None;
         p.panel(
             "window",
-            Some(Title { icon: Some("icons/currency"), text: "Set Bazaar", note: None, name: false }),
+            Some(Title { icon: Some("icons/currency"), text: i18n::tr("Set Bazaar"), note: None, name: false }),
             width(1),
             |ui| {
                 got = stack(ui, m, gu, std::slice::from_ref(&v), focused);
@@ -1368,7 +1363,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
         let mut got = None;
         p.panel(
             "window",
-            Some(Title { icon: Some("icons/party"), text: "Party", note: None, name: false }),
+            Some(Title { icon: Some("icons/party"), text: i18n::tr("Party"), note: None, name: false }),
             width(wins.len()),
             |ui| {
                 got = stack(ui, m, gu, &wins, focused);
@@ -1394,7 +1389,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
         let extra = if area.is_some() { AREA_W + 12.0 } else { 0.0 };
         p.panel(
             "window",
-            Some(Title { icon: Some("icons/find"), text: "Search", note: None, name: false }),
+            Some(Title { icon: Some("icons/find"), text: i18n::tr("Search"), note: None, name: false }),
             width(wins.len()) + extra,
             |ui| {
                 ui.horizontal_top(|ui| {
@@ -1432,7 +1427,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
         let mut got = None;
         p.panel(
             "window",
-            Some(Title { icon: Some("icons/linkshell"), text: "Linkshell", note: None, name: false }),
+            Some(Title { icon: Some("icons/linkshell"), text: i18n::tr("Linkshell"), note: None, name: false }),
             LS_W + if sub.is_some() { COL_W + 14.0 } else { 0.0 } + 44.0,
             |ui| {
                 ui.horizontal_top(|ui| {

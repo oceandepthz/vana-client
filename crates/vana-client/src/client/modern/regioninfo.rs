@@ -2,7 +2,7 @@
 //! conq6sta, beseige1 / beseige2, coloresu, colorank and the legend windows show, as one panel at the screen's edge
 //! away from the cursor. Retail's label sprites are named by their captions (fallbacks in English).
 
-use super::super::{World, region};
+use super::super::{World, i18n, region};
 use super::{Panels, Title};
 use egui::{Align2, FontFamily, FontId, Rect, Sense, Ui, pos2, vec2};
 
@@ -18,9 +18,11 @@ const LEGENDS: [&str; 4] = ["Conquest Points", "Imperial Standing", "Allied Note
 const COALITIONS: [&str; 6] = ["Pioneers", "Mummers", "Inventors", "Peacekeepers", "Scouts", "Couriers"];
 
 fn caption(p: &Panels, lib: &str, index: usize, fallback: &str) -> String {
-    p.gu.and_then(|gu| p.m.caption(gu, lib, index))
-        .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| fallback.to_string())
+    let raw =
+        p.gu.and_then(|gu| p.m.caption(gu, lib, index))
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| fallback.to_string());
+    i18n::tr(&raw).to_string()
 }
 
 fn heading(ui: &mut Ui, m: &super::Modern, text: &str) {
@@ -97,7 +99,11 @@ pub fn draw(p: &mut Panels, w: &mut World) {
         caption(p, "menu    keytops3", 367 + k, ["Mamool Ja Savages", "Troll Mercenaries", "Undead Swarm"][k.min(2)])
     };
     let orders = |o: u32| {
-        if o < 6 { caption(p, "menu    keytops3", 377 + o as usize, &format!("Orders {o}")) } else { String::new() }
+        if o < 6 {
+            caption(p, "menu    keytops3", 377 + o as usize, &i18n::region_orders_fallback(o))
+        } else {
+            String::new()
+        }
     };
     let title = region::map_title(gu, v.mode);
     // Built before the panel borrows p.
@@ -124,9 +130,9 @@ pub fn draw(p: &mut Panels, w: &mut World) {
         let dominant =
             (r.beast_flag && !r.precise).then(|| caption(p, "menu    framesus", 95, "The beastmen are dominant."));
         lines.push(Box::new(move |ui: &mut Ui| {
-            heading(ui, m, "Region");
-            pair(ui, m, "Controlled by", &owner);
-            pair(ui, m, "Tally", &tally);
+            heading(ui, m, i18n::tr("Region"));
+            pair(ui, m, i18n::tr("Controlled by"), &owner);
+            pair(ui, m, i18n::tr("Tally"), &tally);
             if let Some(d) = &dominant {
                 ui.label(egui::RichText::new(d).size(m.theme.small).color(m.theme.color("hp")));
             }
@@ -139,7 +145,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
         let rows: Vec<(String, String)> = ranks.iter().map(|&(r, k)| (format!("{r}."), nation(k))).collect();
         let alliance = alliance.then(|| caption(p, "menu    keytops3", 119, "Alliance"));
         lines.push(Box::new(move |ui: &mut Ui| {
-            heading(ui, m, "Nation Ranking");
+            heading(ui, m, i18n::tr("Nation Ranking"));
             for (r, n) in &rows {
                 pair(ui, m, r, n);
             }
@@ -153,8 +159,8 @@ pub fn draw(p: &mut Panels, w: &mut World) {
         let rows: Vec<(String, u32, String)> =
             armies.iter().enumerate().map(|(k, &(lv, o))| (army(k), lv, orders(o))).collect();
         lines.push(Box::new(move |ui: &mut Ui| {
-            heading(ui, m, "Besieged");
-            pair(ui, m, "Al Zahbi", &own);
+            heading(ui, m, i18n::tr("Besieged"));
+            pair(ui, m, i18n::tr("Al Zahbi"), &own);
             for (name, lv, o) in &rows {
                 pair(ui, m, name, &format!("Lv {lv}"));
                 if !o.is_empty() {
@@ -169,32 +175,32 @@ pub fn draw(p: &mut Panels, w: &mut World) {
         lines.push(Box::new(move |ui: &mut Ui| {
             heading(ui, m, &name);
             let f = if forces < 100 { forces as f32 / 100.0 } else { ((forces - 100) % 101) as f32 / 100.0 };
-            gauge(ui, m, "Forces", f, forces >= 100, &forces.to_string());
+            gauge(ui, m, i18n::tr("Forces"), f, forces >= 100, &forces.to_string());
             pair(ui, m, &army, &format!("Lv {lv}"));
             if !orders.is_empty() {
-                pair(ui, m, "Orders", &orders);
+                pair(ui, m, i18n::tr("Orders"), &orders);
             }
-            pair(ui, m, "Archaic Mirrors", &mirrors.to_string());
-            pair(ui, m, "Prisoners", &prisoners.to_string());
+            pair(ui, m, i18n::tr("Archaic Mirrors"), &mirrors.to_string());
+            pair(ui, m, i18n::tr("Prisoners"), &prisoners.to_string());
         }));
     }
     if let Some((rate, biv, max)) = v.colony {
         lines.push(Box::new(move |ui: &mut Ui| {
-            heading(ui, m, "Colonization");
-            gauge(ui, m, "Development", rate as f32 / 100.0, false, &format!("{rate}%"));
-            pair(ui, m, "Bivouacs", &format!("{biv}/{max}"));
+            heading(ui, m, i18n::tr("Colonization"));
+            gauge(ui, m, i18n::tr("Development"), rate as f32 / 100.0, false, &format!("{rate}%"));
+            pair(ui, m, i18n::tr("Bivouacs"), &format!("{biv}/{max}"));
         }));
     }
     if let Some(ranks) = v.coalitions {
         lines.push(Box::new(move |ui: &mut Ui| {
-            heading(ui, m, "Coalition Ranks");
+            heading(ui, m, i18n::tr("Coalition Ranks"));
             for (k, r) in ranks.iter().enumerate() {
-                pair(ui, m, COALITIONS[k], &r.to_string());
+                pair(ui, m, i18n::tr(COALITIONS[k]), &r.to_string());
             }
         }));
     }
     if let Some(value) = v.legend {
-        let label = LEGENDS[v.mode.min(3)];
+        let label = i18n::tr(LEGENDS[v.mode.min(3)]);
         lines.push(Box::new(move |ui: &mut Ui| {
             ui.add_space(6.0);
             pair(ui, m, label, &value.to_string());

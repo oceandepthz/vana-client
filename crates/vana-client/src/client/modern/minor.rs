@@ -6,7 +6,7 @@
 
 use super::super::listsearch::{Entry, count_note};
 use super::super::{
-    World, blklist, chatctrl, concierge, equipwin, fishing, garden, layout, map, primer, ranking, remodel, seacom,
+    World, blklist, chatctrl, concierge, equipwin, fishing, garden, i18n, layout, map, primer, ranking, remodel, seacom,
 };
 use super::craft::{button, caption};
 use super::{MenuWin, Panels, Title, social};
@@ -44,7 +44,7 @@ fn map_menu(p: &mut Panels, w: &mut World) {
     let Some((sel, scan)) = w.map.as_ref().filter(|m| m.has_menu()).map(|m| (m.cursor, m.scan_ok())) else { return };
     let m = p.m;
     let free = w.confirm.is_none();
-    let title = gu.focus_text("menu    map0", sel)[1].clone().unwrap_or_else(|| "Map".into());
+    let title = gu.focus_text("menu    map0", sel)[1].clone().unwrap_or_else(|| i18n::tr("Map").into());
     let mut got = None;
     p.panel("map0", Some(Title { icon: None, text: &title, note: None, name: false }), social::width(1), |ui| {
         let col = MenuWin {
@@ -79,7 +79,7 @@ fn map_markers(p: &mut Panels, w: &mut World) {
     let (mut set_click, mut row_click, mut v2_row) = (None, None, None);
     let follow = v.cursor.is_some_and(|c| m.moved("map markers", c));
     let mut found = small_found(p, w, &[Small::Markers]);
-    p.panel("mapv3", Some(Title { icon: None, text: "Markers", note: None, name: false }), W, |ui| {
+    p.panel("mapv3", Some(Title { icon: None, text: i18n::tr("Markers"), note: None, name: false }), W, |ui| {
         ui.horizontal(|ui| {
             for (s, &on) in v.sets.iter().enumerate() {
                 let (r, resp) = ui.allocate_exact_size(vec2(36.0, 26.0), Sense::click());
@@ -180,7 +180,7 @@ fn map_scan(p: &mut Panels, w: &mut World) {
     let free = w.confirm.is_none();
     let full = egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
     let follow = m.moved("map scan", v.cursor);
-    let title = gu.focus_text("menu    scanlist", 1)[1].clone().unwrap_or_else(|| "Wide Scan".into());
+    let title = gu.focus_text("menu    scanlist", 1)[1].clone().unwrap_or_else(|| i18n::tr("Wide Scan").into());
     let mut click = None;
     let mut found = small_found(p, w, &[Small::MapScan]);
     p.panel("scanlist", Some(Title { icon: None, text: &title, note: None, name: false }), W, |ui| {
@@ -221,7 +221,7 @@ fn map_scan(p: &mut Panels, w: &mut World) {
     });
     let mut got = None;
     if let Some((c, track)) = v.mapscan {
-        let title = gu.focus_text("menu    mapscan", c)[1].clone().unwrap_or_else(|| "Map".into());
+        let title = gu.focus_text("menu    mapscan", c)[1].clone().unwrap_or_else(|| i18n::tr("Map").into());
         p.panel("mapscan", Some(Title { icon: None, text: &title, note: None, name: false }), social::width(1), |ui| {
             let col = MenuWin {
                 name: "menu    mapscan",
@@ -261,42 +261,47 @@ fn map_list(p: &mut Panels, w: &mut World) {
     let follow = m.moved("map list", v.cursor);
     let mut click = None;
     let mut found = small_found(p, w, &[Small::MapList]);
-    p.panel("maplist", Some(Title { icon: None, text: "Change Map", note: None, name: false }), W + 80.0, |ui| {
-        if super::lists::rows_or(ui, m, &mut found) {
-            return;
-        }
-        let out = super::kit::list(
-            ui,
-            m,
-            "map list",
-            v.rows.len(),
-            Some(v.cursor),
-            free,
-            follow,
-            ROW,
-            TALL,
-            |_| false,
-            |ui, row| {
-                let (name, value) = &v.rows[row.index];
-                let font = FontId::proportional(m.theme.small);
-                ui.painter().text(
-                    row.rect.left_center() + vec2(10.0, 0.0),
-                    Align2::LEFT_CENTER,
-                    name,
-                    font.clone(),
-                    super::kit::ink(m, row),
-                );
-                ui.painter().text(
-                    row.rect.right_center() - vec2(10.0, 0.0),
-                    Align2::RIGHT_CENTER,
-                    value,
-                    font,
-                    m.theme.color("muted"),
-                );
-            },
-        );
-        click = out.clicked;
-    });
+    p.panel(
+        "maplist",
+        Some(Title { icon: None, text: i18n::tr("Change Map"), note: None, name: false }),
+        W + 80.0,
+        |ui| {
+            if super::lists::rows_or(ui, m, &mut found) {
+                return;
+            }
+            let out = super::kit::list(
+                ui,
+                m,
+                "map list",
+                v.rows.len(),
+                Some(v.cursor),
+                free,
+                follow,
+                ROW,
+                TALL,
+                |_| false,
+                |ui, row| {
+                    let (name, value) = &v.rows[row.index];
+                    let font = FontId::proportional(m.theme.small);
+                    ui.painter().text(
+                        row.rect.left_center() + vec2(10.0, 0.0),
+                        Align2::LEFT_CENTER,
+                        name,
+                        font.clone(),
+                        super::kit::ink(m, row),
+                    );
+                    ui.painter().text(
+                        row.rect.right_center() - vec2(10.0, 0.0),
+                        Align2::RIGHT_CENTER,
+                        value,
+                        font,
+                        m.theme.color("muted"),
+                    );
+                },
+            );
+            click = out.clicked;
+        },
+    );
     if let Some(f) = found {
         f.pick(w, p.gu);
         return;
@@ -489,7 +494,7 @@ fn remodel_list(p: &mut Panels, w: &mut World) {
     let Some((rows, sel)) = remodel::look(w, gu) else { return };
     let m = p.m;
     let free = w.confirm.is_none();
-    let title = gu.focus_text(remodel::WINDOW, 0)[1].clone().unwrap_or_else(|| "Remodel".into());
+    let title = gu.focus_text(remodel::WINDOW, 0)[1].clone().unwrap_or_else(|| i18n::tr("Remodel").into());
     let mut got = None;
     p.panel(
         "window",
@@ -508,7 +513,7 @@ fn primer_lists(p: &mut Panels, w: &mut World) {
     let Some(v) = primer::look(w).filter(|v| !v.page) else { return };
     let m = p.m;
     let free = w.confirm.is_none();
-    let title = w.battle.as_ref().and_then(|b| b.group9(0xc5)).unwrap_or_else(|| "Help Desk".into());
+    let title = w.battle.as_ref().and_then(|b| b.group9(0xc5)).unwrap_or_else(|| i18n::tr("Help Desk").into());
     let width = W + if v.list.is_some() { 16.0 + W } else { 0.0 } + 44.0;
     let (mut cats, mut topics, mut turn) = (None, None, None);
     let mut found = small_found(p, w, &[Small::PrimerCats, Small::PrimerTopics]);
@@ -575,7 +580,8 @@ fn concierge_list(p: &mut Panels, w: &mut World) {
     let focused = free && v.lsc.is_none();
     let (mut tab, mut click) = (None, None);
     let mut found = small_found(p, w, &[Small::Concierge]);
-    let title = gu.focus_text(super::super::linkshell::LIST, 0)[1].clone().unwrap_or_else(|| "Linkshell".into());
+    let title =
+        gu.focus_text(super::super::linkshell::LIST, 0)[1].clone().unwrap_or_else(|| i18n::tr("Linkshell").into());
     p.panel(
         "window",
         Some(Title { icon: Some("icons/linkshell"), text: &title, note: None, name: false }),
@@ -587,7 +593,7 @@ fn concierge_list(p: &mut Panels, w: &mut World) {
             }
             let labels: Vec<String> = [715usize, 92, 93, 574]
                 .iter()
-                .map(|&s| m.caption(gu, "menu    windowps", s).unwrap_or_default())
+                .map(|&s| m.caption(gu, "menu    windowps", s).map(|t| i18n::tr(&t).to_string()).unwrap_or_default())
                 .collect();
             let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
             let tabs = super::tabs::strip(
@@ -628,7 +634,10 @@ fn concierge_list(p: &mut Panels, w: &mut World) {
                         let small = FontId::proportional(m.theme.small);
                         match r {
                             None => {
-                                let head = m.caption(gu, "menu    windowps", 718).unwrap_or_default();
+                                let head = m
+                                    .caption(gu, "menu    windowps", 718)
+                                    .map(|t| i18n::tr(&t).to_string())
+                                    .unwrap_or_default();
                                 ui.painter().text(
                                     pos2(rect.min.x + 24.0, y),
                                     Align2::LEFT_CENTER,
@@ -745,7 +754,7 @@ fn fishing_ranking(p: &mut Panels, w: &mut World) {
     let mut found = small_found(p, w, &[Small::Ranking]);
     p.panel(
         "window",
-        Some(Title { icon: None, text: "Fishing Ranking", note: None, name: false }),
+        Some(Title { icon: None, text: i18n::tr("Fishing Ranking"), note: None, name: false }),
         LIST_W + 44.0,
         |ui| {
             if super::lists::rows_or(ui, m, &mut found) {
@@ -830,8 +839,11 @@ fn comment(p: &mut Panels, w: &mut World) {
     let Some((mode, lines, line, fep)) = seacom::view(w) else { return };
     let m = p.m;
     let blink = (p.ctx.input(|i| i.time) * 2.0) as i64 % 2 == 0;
-    let title =
-        if mode == 0 { gu.title_msg(0x0f).unwrap_or_else(|| "Set Bazaar".into()) } else { "Comment".to_string() };
+    let title = if mode == 0 {
+        gu.title_msg(0x0f).unwrap_or_else(|| i18n::tr("Set Bazaar").into())
+    } else {
+        i18n::tr("Comment").to_string()
+    };
     let help = gu.menu_msg(0x32, "");
     let (mut pick, mut done) = (None, false);
     p.panel("comment", Some(Title { icon: None, text: &title, note: None, name: false }), 420.0 + 44.0, |ui| {
@@ -860,7 +872,10 @@ fn comment(p: &mut Panels, w: &mut World) {
             ui.add_space(2.0);
         }
         ui.add_space(6.0);
-        let ok = m.caption(gu, "menu    keytops3", 53).unwrap_or_else(|| "OK".into());
+        let ok = m
+            .caption(gu, "menu    keytops3", 53)
+            .map(|t| i18n::tr(&t).to_string())
+            .unwrap_or_else(|| i18n::tr("OK").into());
         done = button(ui, m, &ok, 110.0, false, false);
     });
     if let Some(k) = pick {
@@ -877,7 +892,7 @@ fn block_list(p: &mut Panels, w: &mut World) {
     let Some((rows, cursor, main, empty)) = blklist::view(w) else { return };
     let m = p.m;
     let free = w.confirm.is_none();
-    let title = gu.focus_text(blklist::LIST, 1)[1].clone().unwrap_or_else(|| "Blacklist".into());
+    let title = gu.focus_text(blklist::LIST, 1)[1].clone().unwrap_or_else(|| i18n::tr("Blacklist").into());
     let (mut click, mut delete) = (None, false);
     let mut found = small_found(p, w, &[Small::Blocks]);
     p.panel(
@@ -961,7 +976,7 @@ fn chat_mode(p: &mut Panels, w: &mut World) {
     let Some(v) = chatctrl::look(w, gu) else { return };
     let m = p.m;
     let free = w.confirm.is_none();
-    let title = gu.focus_text(chatctrl::WINDOW, v.sel)[1].clone().unwrap_or_else(|| "Chat".into());
+    let title = gu.focus_text(chatctrl::WINDOW, v.sel)[1].clone().unwrap_or_else(|| i18n::tr("Chat").into());
     let mut got = None;
     p.panel("chatctrl", Some(Title { icon: None, text: &title, note: None, name: false }), social::width(1), |ui| {
         let col = MenuWin {
@@ -974,8 +989,8 @@ fn chat_mode(p: &mut Panels, w: &mut World) {
         };
         got = social::column(ui, m, gu, &col, free);
         ui.add_space(6.0);
-        let head = m.caption(gu, "menu    windowps", 283).unwrap_or_default();
-        let range = m.caption(gu, "menu    windowps", v.range).unwrap_or_default();
+        let head = m.caption(gu, "menu    windowps", 283).map(|t| i18n::tr(&t).to_string()).unwrap_or_default();
+        let range = m.caption(gu, "menu    windowps", v.range).map(|t| i18n::tr(&t).to_string()).unwrap_or_default();
         ui.label(egui::RichText::new(head).size(m.theme.small).color(m.theme.color("gold")));
         ui.label(egui::RichText::new(range).size(m.theme.small).color(m.theme.color("text")));
     });
@@ -997,7 +1012,7 @@ fn garden_windows(p: &mut Panels, w: &mut World) {
     let info = w.item_info.clone();
     let free = w.confirm.is_none();
     // 0xd 0x59 "Gardening".
-    let title = gu.title_msg(0x59).filter(|t| !t.is_empty()).unwrap_or_else(|| "Gardening".into());
+    let title = gu.title_msg(0x59).filter(|t| !t.is_empty()).unwrap_or_else(|| i18n::tr("Gardening").into());
     let wide = if v.list.is_some() { 360.0 } else { social::width(1 + v.bank.is_some() as usize) - 44.0 };
     let (mut win, mut bank, mut row) = (None, None, None);
     let mut found = small_found(p, w, &[Small::Garden]);
@@ -1066,7 +1081,7 @@ fn layout_windows(p: &mut Panels, w: &mut World) {
     let info = w.item_info.clone();
     let free = w.confirm.is_none();
     // Title slot 0 in layout mode (layout::bars).
-    let title = gu.title_msg(4).filter(|t| !t.is_empty()).unwrap_or_else(|| "Layout".into());
+    let title = gu.title_msg(4).filter(|t| !t.is_empty()).unwrap_or_else(|| i18n::tr("Layout").into());
     let wide = if v.list.is_some() { 360.0 } else { social::width(1 + v.bank.is_some() as usize) - 44.0 };
     let (mut win, mut bank, mut row) = (None, None, None);
     let mut found = small_found(p, w, &[Small::Layout]);
@@ -1136,7 +1151,7 @@ fn pup_menu(p: &mut Panels, w: &mut World) {
     let Some((name, sel)) = equipwin::pup_look(w) else { return };
     let m = p.m;
     let free = w.confirm.is_none();
-    let title = gu.title_msg(0x14).unwrap_or_else(|| "Equipment".into());
+    let title = gu.title_msg(0x14).unwrap_or_else(|| i18n::tr("Equipment").into());
     let mut got = None;
     p.panel(
         "window",
@@ -1165,6 +1180,6 @@ fn fish_gauge(p: &mut Panels, w: &mut World) {
         let (r, _) = ui.allocate_exact_size(vec2(GW, 33.0), Sense::hover());
         let bar = egui::Rect::from_min_max(pos2(r.min.x, r.max.y - super::hud::BAR), r.max);
         let c = if pct > 0 { m.theme.color("text") } else { m.theme.color("muted") };
-        super::hud::labelled_bar(ui, m, "hp", bar, pct as f32 / 100.0, ("Fish", c), ("", c));
+        super::hud::labelled_bar(ui, m, "hp", bar, pct as f32 / 100.0, (i18n::tr("Fish"), c), ("", c));
     });
 }

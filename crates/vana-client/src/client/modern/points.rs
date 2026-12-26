@@ -5,7 +5,7 @@
 
 use super::super::game_ui::GameUi;
 use super::super::merits::{self, PointList, PointRow};
-use super::super::{World, aepoints, celestite, jobpoints, unity};
+use super::super::{World, aepoints, celestite, i18n, jobpoints, unity};
 use super::craft::{button, caption, tint};
 use super::{MenuWin, Panels, Title, hud, social};
 use crate::inventory::TINT_WHITE;
@@ -44,7 +44,7 @@ fn rows(ui: &mut Ui, m: &super::Modern, gu: &GameUi, salt: &str, l: &PointList, 
             let level_x = if cost_col { rect.max.x - 120.0 } else { rect.max.x - 12.0 };
             let (name, font) = match r.header {
                 Some(sprite) => (
-                    m.caption(gu, "menu    windowps", sprite).unwrap_or_default(),
+                    m.caption(gu, "menu    windowps", sprite).map(|s| i18n::tr(&s).to_string()).unwrap_or_default(),
                     FontId::new(m.theme.small, FontFamily::Name(super::STRONG.into())),
                 ),
                 None => (r.name.clone(), FontId::proportional(m.theme.small)),
@@ -258,7 +258,7 @@ fn unity_panel(p: &mut Panels, w: &mut World) {
     let (mut menu, mut rows_got, mut ranks_got) = (None, None, None);
     p.panel(
         "window",
-        Some(Title { icon: Some("icons/status"), text: "Unity", note: Some(&note), name: false }),
+        Some(Title { icon: Some("icons/status"), text: i18n::tr("Unity"), note: Some(&note), name: false }),
         width,
         |ui| {
             ui.horizontal_top(|ui| {
@@ -385,12 +385,12 @@ fn merit_points(p: &mut Panels, w: &mut World) {
     let mut found = super::lists::found(p, w, "points");
     p.panel(
         "window",
-        Some(Title { icon: Some("icons/status"), text: "Merit Points", note: note.as_deref(), name: false }),
+        Some(Title { icon: Some("icons/status"), text: i18n::tr("Merit Points"), note: note.as_deref(), name: false }),
         width,
         |ui| {
             let limit = v.limit.unwrap_or(0);
             let value = v.limit.map_or("----/10000".to_string(), |l| format!("{l}/10000"));
-            gauge(ui, m, limit as f32 / 10000.0, "Limit Points", &value, false);
+            gauge(ui, m, limit as f32 / 10000.0, i18n::tr("Limit Points"), &value, false);
             ui.horizontal_top(|ui| {
                 let top = v.mode.is_none() && v.list.is_none() && v.edit.is_none();
                 let menu = MenuWin {
@@ -418,7 +418,7 @@ fn merit_points(p: &mut Panels, w: &mut World) {
                 ui.add_space(16.0);
                 ui.vertical(|ui| {
                     ui.set_width(LIST_W);
-                    heading(ui, m, if v.cat == 0 { "Categories" } else { "Merits" });
+                    heading(ui, m, i18n::tr(if v.cat == 0 { "Categories" } else { "Merits" }));
                     mouse.list = rows_found(ui, m, gu, &mut found, "merit rows", l, LIST_W, v.cat != 0);
                     help(ui, m, &l.help);
                     let Some((sel, sortyn, raise, lower)) = v.edit else { return };
@@ -488,12 +488,12 @@ fn job_points(p: &mut Panels, w: &mut World) {
     let mut found = super::lists::found(p, w, "points");
     p.panel(
         "window",
-        Some(Title { icon: Some("icons/status"), text: "Job Points", note: note.as_deref(), name: false }),
+        Some(Title { icon: Some("icons/status"), text: i18n::tr("Job Points"), note: note.as_deref(), name: false }),
         width,
         |ui| {
             let cap = v.points.map_or(0, |q| q[0]);
             let value = v.points.map_or(String::new(), |q| format!("{}/30000", q[0]));
-            gauge(ui, m, cap as f32 / 30000.0, "Capacity Points", &value, false);
+            gauge(ui, m, cap as f32 / 30000.0, i18n::tr("Capacity Points"), &value, false);
             ui.horizontal_top(|ui| {
                 ui.vertical(|ui| {
                     ui.set_width(SIDE_W);
@@ -506,7 +506,14 @@ fn job_points(p: &mut Panels, w: &mut World) {
                 ui.add_space(16.0);
                 ui.vertical(|ui| {
                     ui.set_width(LIST_W);
-                    let tabs = super::tabs::strip(ui, m, "jp tabs", &["Job Points", "Gifts"], Some(*pg), None);
+                    let tabs = super::tabs::strip(
+                        ui,
+                        m,
+                        "jp tabs",
+                        &[i18n::tr("Job Points"), i18n::tr("Gifts")],
+                        Some(*pg),
+                        None,
+                    );
                     if let Some(k) = tabs.iter().position(|r| r.clicked())
                         && free
                     {
@@ -515,7 +522,10 @@ fn job_points(p: &mut Panels, w: &mut World) {
                     ui.add_space(6.0);
                     // The gifts page's header (windowps 723, "Gifts Combo Total:") with the points spent.
                     if *pg == 1 {
-                        let head = m.caption(gu, "menu    windowps", 723).unwrap_or_else(|| "Combo Total:".into());
+                        let head = m
+                            .caption(gu, "menu    windowps", 723)
+                            .map(|s| i18n::tr(&s).to_string())
+                            .unwrap_or_else(|| i18n::tr("Combo Total:").into());
                         let spent = v.points.map_or(0, |q| q[2]);
                         heading(ui, m, &format!("{head} {spent}"));
                     }
@@ -553,7 +563,12 @@ fn alter_ego(p: &mut Panels, w: &mut World) {
     let mut found = super::lists::found(p, w, "points");
     p.panel(
         "window",
-        Some(Title { icon: Some("icons/status"), text: "Alter Ego Points", note: note.as_deref(), name: false }),
+        Some(Title {
+            icon: Some("icons/status"),
+            text: i18n::tr("Alter Ego Points"),
+            note: note.as_deref(),
+            name: false,
+        }),
         width,
         |ui| {
             ui.horizontal_top(|ui| {
@@ -600,7 +615,8 @@ fn celestites(p: &mut Panels, w: &mut World) {
     let title = gu.title_msg(201).unwrap_or_default();
     if let Some(l) = v.lists.as_mut() {
         for (k, r) in l.slots.rows.iter_mut().enumerate() {
-            r.name = m.caption(gu, "menu    keytops3", l.labels[k]).unwrap_or_default();
+            r.name =
+                m.caption(gu, "menu    keytops3", l.labels[k]).map(|s| i18n::tr(&s).to_string()).unwrap_or_default();
         }
     }
     p.panel("window", Some(Title { icon: Some("icons/status"), text: &title, note: None, name: false }), width, |ui| {
@@ -620,7 +636,7 @@ fn celestites(p: &mut Panels, w: &mut World) {
                 ui.horizontal_top(|ui| {
                     let slots = ui.vertical(|ui| {
                         ui.set_width(SLOTS_W);
-                        let set = m.caption(gu, "menu    framesus", 211 + l.set);
+                        let set = m.caption(gu, "menu    framesus", 211 + l.set).map(|s| i18n::tr(&s).to_string());
                         heading(ui, m, &set.unwrap_or_default());
                         slot = rows(ui, m, gu, "celestite slots", &l.slots, SLOTS_W, false);
                     });

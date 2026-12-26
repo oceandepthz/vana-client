@@ -6,7 +6,7 @@
 
 use super::super::game_ui::GameUi;
 use super::super::journal::{self, Row};
-use super::super::{World, keyitems, listsearch, missions, quests, roe};
+use super::super::{World, i18n, keyitems, listsearch, missions, quests, roe};
 use super::{Panels, Title, lists};
 use crate::audio::Ui as Se;
 use egui::{Align2, Color32, FontFamily, FontId, Rect, Sense, Ui, pos2, vec2};
@@ -330,7 +330,7 @@ fn list(ui: &mut Ui, m: &super::Modern, lines: &[Line], cursor: usize, keys: boo
                 }
             }
             if lines.is_empty() {
-                ui.label(egui::RichText::new("None.").size(m.theme.small).color(m.theme.color("muted")));
+                ui.label(egui::RichText::new(i18n::tr("None.")).size(m.theme.small).color(m.theme.color("muted")));
             }
         });
 }
@@ -388,7 +388,7 @@ fn roe_description(ui: &mut Ui, m: &super::Modern, d: &roe::DescView) {
 
 /// The tab strip.
 fn tabs(ui: &mut Ui, m: &super::Modern, t: Tab, mouse: &mut Mouse) {
-    let labels: Vec<&str> = TABS.iter().map(|(_, l)| *l).collect();
+    let labels: Vec<&str> = TABS.iter().map(|(_, l)| i18n::tr(l)).collect();
     let open = TABS.iter().position(|(tab, _)| *tab == t);
     for (k, resp) in super::tabs::strip(ui, m, "journal tabs", &labels, open, None).into_iter().enumerate() {
         if resp.clicked() && Some(k) != open {
@@ -439,7 +439,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                 for r in &l.rows {
                     let line = match *r {
                         Row::CurHead => Line {
-                            text: gu.lobby_msg(0xc, 0x36, "Current:"),
+                            text: gu.lobby_msg(0xc, 0x36, i18n::tr("Current:")),
                             indent: 0.0,
                             colour: gold,
                             head: true,
@@ -447,7 +447,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                             count: None,
                         },
                         Row::DoneHead => Line {
-                            text: gu.lobby_msg(0xc, 0x37, "Completed:"),
+                            text: gu.lobby_msg(0xc, 0x37, i18n::tr("Completed:")),
                             indent: 0.0,
                             colour: gold,
                             head: true,
@@ -502,7 +502,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                 for (k, &i) in l.rows.iter().enumerate() {
                     if k == 0 && split > 0 {
                         lines.push(Line {
-                            text: gu.lobby_msg(0xc, 0x36, "Current:"),
+                            text: gu.lobby_msg(0xc, 0x36, i18n::tr("Current:")),
                             indent: 0.0,
                             colour: gold,
                             head: true,
@@ -512,7 +512,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                     }
                     if k == split {
                         lines.push(Line {
-                            text: gu.lobby_msg(0xc, 0x37, "Completed:"),
+                            text: gu.lobby_msg(0xc, 0x37, i18n::tr("Completed:")),
                             indent: 0.0,
                             colour: gold,
                             head: true,
@@ -544,9 +544,9 @@ pub fn draw(p: &mut Panels, w: &mut World) {
             // A list open: its rows (categories with a mark to step in), the cursor row's description at once.
             let r = &w.roe;
             let v = roe_list.as_ref().unwrap();
-            nav.push((gu.lobby_msg(0xc, 0x6d, "Current Objectives"), format!("{}/30", r.taken()), false));
-            nav.push((gu.lobby_msg(0xc, 0x6e, "Objective List"), String::new(), false));
-            nav.push((gu.lobby_msg(0xc, 0x208, "Vana'Bout"), String::new(), !r.vanabout()));
+            nav.push((gu.lobby_msg(0xc, 0x6d, i18n::tr("Current Objectives")), format!("{}/30", r.taken()), false));
+            nav.push((gu.lobby_msg(0xc, 0x6e, i18n::tr("Objective List")), String::new(), false));
+            nav.push((gu.lobby_msg(0xc, 0x208, i18n::tr("Vana'Bout")), String::new(), !r.vanabout()));
             chosen = v.mode.saturating_sub(2);
             heading = if v.deep { format!("‹ {}", v.title) } else { v.title.clone() };
             for row in &v.rows {
@@ -569,11 +569,11 @@ pub fn draw(p: &mut Panels, w: &mut World) {
             // The entries on the left, the totals on the right (quest00's panel, FUN_10233560).
             let r = &w.roe;
             let sel = w.journal_roe.unwrap_or(0);
-            nav.push((gu.lobby_msg(0xc, 0x6d, "Current Objectives"), format!("{}/30", r.taken()), false));
-            nav.push((gu.lobby_msg(0xc, 0x6e, "Objective List"), String::new(), false));
-            nav.push((gu.lobby_msg(0xc, 0x208, "Vana'Bout"), String::new(), !r.vanabout()));
+            nav.push((gu.lobby_msg(0xc, 0x6d, i18n::tr("Current Objectives")), format!("{}/30", r.taken()), false));
+            nav.push((gu.lobby_msg(0xc, 0x6e, i18n::tr("Objective List")), String::new(), false));
+            nav.push((gu.lobby_msg(0xc, 0x208, i18n::tr("Vana'Bout")), String::new(), !r.vanabout()));
             chosen = sel;
-            heading = gu.lobby_msg(0xc, 0x6c, "Records of Eminence");
+            heading = gu.lobby_msg(0xc, 0x6c, i18n::tr("Records of Eminence"));
             let accolades = if w.recasts_seen { w.stats.as_ref().map_or(0, |s| s.unity >> 10 & 0x1ffff) } else { 0 };
             for (label, v) in [
                 (0x78, if r.flags & 1 != 0 { r.sparks & 0xff_ffff } else { 0 }),
@@ -592,7 +592,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                 });
             }
             cursor = usize::MAX;
-            desc = Some((nav[sel].0.clone(), "Enter or a click on an entry at the left opens it.".into()));
+            desc = Some((nav[sel].0.clone(), i18n::tr("Enter or a click on an entry at the left opens it.").into()));
         }
         Tab::KeyItems => {
             let Some(k) = w.keyitems.as_ref() else { return };
@@ -630,7 +630,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
 
     p.panel(
         "window",
-        Some(Title { icon: Some("icons/quest_log"), text: "Journal", note: None, name: false }),
+        Some(Title { icon: Some("icons/quest_log"), text: i18n::tr("Journal"), note: None, name: false }),
         NAV_W + 18.0 + LIST_W,
         |ui| {
             tabs(ui, m, t, &mut mouse);
@@ -679,7 +679,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                     });
                     ui.add_space(4.0);
                     if waiting {
-                        ui.label(egui::RichText::new("Preparing data...").size(m.theme.small).color(muted));
+                        ui.label(egui::RichText::new(i18n::tr("Preparing data...")).size(m.theme.small).color(muted));
                         return;
                     }
                     list(ui, m, &lines, cursor, on_list, follow, &mut mouse);
@@ -690,7 +690,11 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                             ui.add_space(8.0 + DESC_H);
                         }
                     }
-                    ui.label(egui::RichText::new("Type to search every list.").size(m.theme.small - 2.0).color(muted));
+                    ui.label(
+                        egui::RichText::new(i18n::tr("Type to search every list."))
+                            .size(m.theme.small - 2.0)
+                            .color(muted),
+                    );
                 });
             });
         },

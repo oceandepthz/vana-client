@@ -5,7 +5,7 @@
 //! modern/points.rs.
 
 use super::super::status::{self, STATCOM};
-use super::super::{World, currencies, items as gitems, monstrosity};
+use super::super::{World, currencies, i18n, items as gitems, monstrosity};
 use super::{Panels, Title, equip, hud, kit, paint};
 use crate::audio::Ui as Se;
 use egui::{Align2, Color32, FontFamily, FontId, Rect, Sense, Ui, pos2, vec2};
@@ -181,7 +181,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
     let white = m.theme.color("text");
     // Row 13 since build 30261102 (statcom2's windowps 845): fe_main, with Alter Ego Points as its first row.
     let fe_menu = w.fe_menu;
-    let name = |id: u16, label: &'static str| if id == 13 && fe_menu { "Trust Ascension" } else { label };
+    let name = |id: u16, label: &'static str| i18n::tr(if id == 13 && fe_menu { "Trust Ascension" } else { label });
     let (gold, blue, muted) = (m.theme.color("gold"), m.theme.color("focus"), m.theme.color("muted"));
 
     // The level: retail's level window as a gauge (the master level once one is unlocked).
@@ -192,14 +192,19 @@ pub fn draw(p: &mut Panels, w: &mut World) {
         w.merits.is_some_and(|x| x.1 & 0x4000 != 0)
     };
     let (head, level, now, next) = if ml {
-        (gu.lobby_msg(0xc, 0x203, "M. Level"), stats.ml.0, stats.ml_exp.0 as i64, stats.ml_exp.1 as i64)
+        (gu.lobby_msg(0xc, 0x203, i18n::tr("M. Level")), stats.ml.0, stats.ml_exp.0 as i64, stats.ml_exp.1 as i64)
     } else {
-        (gu.lobby_msg(0xc, 0x56, "Level"), w.real_level.unwrap_or(stats.main.1), stats.exp.0 as i64, stats.exp.1 as i64)
+        (
+            gu.lobby_msg(0xc, 0x56, i18n::tr("Level")),
+            w.real_level.unwrap_or(stats.main.1),
+            stats.exp.0 as i64,
+            stats.exp.1 as i64,
+        )
     };
     let exp_label = if ml { gu.lobby_msg(0xc, 0x204, "") } else { gu.lobby_msg(0xc, 0x57, "EXP") };
 
     // The page under the cursor, gathered before drawing.
-    let caption = |lib: &str, index: usize| m.caption(gu, lib, index);
+    let caption = |lib: &str, index: usize| m.caption(gu, lib, index).map(|s| i18n::tr(&s).to_string());
     let (page_cells, page_icons): (Vec<Cell>, Vec<Option<super::theme::Sprite>>) = match sel {
         2 | 12 => {
             let rows = status::job_rows(w, sel == 12);
@@ -271,7 +276,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
     let mut open = false;
     p.panel(
         "window",
-        Some(Title { icon: Some("icons/status"), text: "Status", note: None, name: false }),
+        Some(Title { icon: Some("icons/status"), text: i18n::tr("Status"), note: None, name: false }),
         SIDE_W + 18.0 + PAGE_W,
         |ui| {
             equip::persona_row(ui, m, &persona, &stats);
@@ -342,16 +347,20 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                         );
                         ui.add_space(4.0);
                         if !ready {
-                            ui.label(egui::RichText::new("Waiting for the status...").size(m.theme.small).color(muted));
+                            ui.label(
+                                egui::RichText::new(i18n::tr("Waiting for the status..."))
+                                    .size(m.theme.small)
+                                    .color(muted),
+                            );
                             return;
                         }
                         match sel {
                             1 => {
-                                pair(ui, m, "Title", title.as_deref().unwrap_or(""), white);
-                                pair(ui, m, "Nation", nation.as_deref().unwrap_or("--"), white);
-                                pair(ui, m, "Race", race, white);
-                                pair(ui, m, "Home Point", &home, white);
-                                pair(ui, m, "Rank", &stats.rank.to_string(), white);
+                                pair(ui, m, i18n::tr("Title"), title.as_deref().unwrap_or(""), white);
+                                pair(ui, m, i18n::tr("Nation"), nation.as_deref().unwrap_or("--"), white);
+                                pair(ui, m, i18n::tr("Race"), i18n::tr(race), white);
+                                pair(ui, m, i18n::tr("Home Point"), &home, white);
+                                pair(ui, m, i18n::tr("Rank"), &stats.rank.to_string(), white);
                                 let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::hover());
                                 let bar = Rect::from_min_max(pos2(r.min.x, r.max.y - hud::BAR), r.max);
                                 hud::labelled_bar(
@@ -360,30 +369,30 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                                     "experience",
                                     bar,
                                     stats.rank_points as f32 / 4096.0,
-                                    ("Rank Points", white),
+                                    (i18n::tr("Rank Points"), white),
                                     ("", white),
                                 );
                                 if stats.ilvl != 0 {
                                     pair(
                                         ui,
                                         m,
-                                        "Item Level",
+                                        i18n::tr("Item Level"),
                                         &format!("{}  Su{}", stats.ilvl as u32 + 99, stats.su),
                                         white,
                                     );
                                 }
-                                heading(ui, m, "Attributes");
+                                heading(ui, m, i18n::tr("Attributes"));
                                 pair(
                                     ui,
                                     m,
-                                    "Max HP",
+                                    i18n::tr("Max HP"),
                                     &stats.hp_max.to_string(),
                                     if persona.enc & 1 << 0x17 != 0 { m.theme.color("hp") } else { white },
                                 );
                                 pair(
                                     ui,
                                     m,
-                                    "Max MP",
+                                    i18n::tr("Max MP"),
                                     &stats.mp_max.to_string(),
                                     if persona.enc & 1 << 0x18 != 0 { m.theme.color("hp") } else { white },
                                 );
@@ -425,24 +434,26 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                                     );
                                 }
                                 if let Some((_, rank, prestige)) = mon {
-                                    heading(ui, m, "Monstrosity");
+                                    heading(ui, m, i18n::tr("Monstrosity"));
                                     pair(
                                         ui,
                                         m,
-                                        "Gladiator Rank",
-                                        ["Gladiator", "Colosseum Gladiator", "High Colosseum Gladiator"]
-                                            .get((rank >> 2 & 3) as usize)
-                                            .copied()
-                                            .unwrap_or(""),
+                                        i18n::tr("Gladiator Rank"),
+                                        i18n::tr(
+                                            ["Gladiator", "Colosseum Gladiator", "High Colosseum Gladiator"]
+                                                .get((rank >> 2 & 3) as usize)
+                                                .copied()
+                                                .unwrap_or(""),
+                                        ),
                                         white,
                                     );
-                                    pair(ui, m, "Prestige", &prestige.to_string(), white);
-                                    pair(ui, m, "Mastery Rank", &mastery.to_string(), white);
+                                    pair(ui, m, i18n::tr("Prestige"), &prestige.to_string(), white);
+                                    pair(ui, m, i18n::tr("Mastery Rank"), &mastery.to_string(), white);
                                     pair(
                                         ui,
                                         m,
-                                        "Mentor",
-                                        &if mentor > 0 { format!("Mentor {mentor}") } else { "--".into() },
+                                        i18n::tr("Mentor"),
+                                        &if mentor > 0 { i18n::status_mentor(mentor) } else { "--".into() },
                                         white,
                                     );
                                 }
@@ -480,14 +491,14 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                             6 => {
                                 if s.cur.iter().all(|c| c.is_none()) {
                                     ui.label(
-                                        egui::RichText::new("Asking for the currencies...")
+                                        egui::RichText::new(i18n::tr("Asking for the currencies..."))
                                             .size(m.theme.small)
                                             .color(muted),
                                     );
                                     return;
                                 }
                                 let s = kit::Btn { lit: held_only, ..Default::default() };
-                                if kit::button(ui, m, "Only those held", 0.0, s).clicked() {
+                                if kit::button(ui, m, i18n::tr("Only those held"), 0.0, s).clicked() {
                                     held_only = !held_only;
                                 }
                                 ui.add_space(4.0);
@@ -520,7 +531,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                                 match played {
                                     None => {
                                         ui.label(
-                                            egui::RichText::new("Waiting for the play time...")
+                                            egui::RichText::new(i18n::tr("Waiting for the play time..."))
                                                 .size(m.theme.small)
                                                 .color(muted),
                                         );
@@ -552,7 +563,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                                                 ui.painter().text(
                                                     pos2(r.center().x, r.max.y - 12.0),
                                                     Align2::CENTER_CENTER,
-                                                    label,
+                                                    i18n::tr(label),
                                                     FontId::proportional(m.theme.small),
                                                     muted,
                                                 );
@@ -565,7 +576,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                                     }
                                 }
                                 ui.add_space(10.0);
-                                if kit::button(ui, m, "Show in the log", 0.0, kit::Btn::default()).clicked() {
+                                if kit::button(ui, m, i18n::tr("Show in the log"), 0.0, kit::Btn::default()).clicked() {
                                     open = true;
                                 }
                             }
@@ -574,13 +585,13 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                                 ui.add_space(10.0);
                                 let off = s.off.contains(&sel);
                                 let b = kit::Btn { off, ..Default::default() };
-                                if kit::clicked(&kit::button(ui, m, "Open", 120.0, b), b) {
+                                if kit::clicked(&kit::button(ui, m, i18n::tr("Open"), 120.0, b), b) {
                                     open = true;
                                 }
                                 if off {
                                     ui.add_space(6.0);
                                     ui.label(
-                                        egui::RichText::new("Not available to this character yet.")
+                                        egui::RichText::new(i18n::tr("Not available to this character yet."))
                                             .size(m.theme.small)
                                             .color(muted),
                                     );

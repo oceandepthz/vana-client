@@ -3,6 +3,7 @@
 //! Refine by Type (pupsibor) as a list in the parts' place while it is open.
 
 use super::super::World;
+use super::super::i18n;
 use super::super::pupset;
 use super::craft::tint;
 use super::{Panels, STRONG, Title};
@@ -13,7 +14,6 @@ const STAT_W: f32 = 170.0;
 const ROW: f32 = 28.0;
 const ICON: f32 = 20.0;
 const TALL: f32 = 14.0 * (ROW + 2.0);
-const ELEMENTS: [&str; 8] = ["Fire", "Ice", "Wind", "Earth", "Lightning", "Water", "Light", "Dark"];
 
 fn heading(ui: &mut Ui, m: &super::Modern, text: &str) {
     ui.label(
@@ -82,20 +82,20 @@ fn rows(
 }
 
 fn status(ui: &mut Ui, m: &super::Modern, v: &pupset::Look) {
-    heading(ui, m, if v.name.is_empty() { "Automaton" } else { &v.name });
+    heading(ui, m, if v.name.is_empty() { i18n::tr("Automaton") } else { &v.name });
     for (label, value) in &v.status {
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new(label).size(m.theme.small).color(m.theme.color("muted")));
+            ui.label(egui::RichText::new(i18n::tr(label)).size(m.theme.small).color(m.theme.color("muted")));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(egui::RichText::new(value).size(m.theme.small).color(m.theme.color("text")));
             });
         });
     }
     ui.add_space(8.0);
-    heading(ui, m, "Capacity");
+    heading(ui, m, i18n::tr("Capacity"));
     for (e, &(used, cap)) in v.capacity.iter().enumerate() {
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new(ELEMENTS[e]).size(m.theme.small).color(m.theme.color("muted")));
+            ui.label(egui::RichText::new(i18n::element_name(e)).size(m.theme.small).color(m.theme.color("muted")));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let c = if cap < used { m.theme.color("hp") } else { m.theme.color("text") };
                 ui.label(egui::RichText::new(format!("{used}/{cap}")).size(m.theme.small).color(c));
@@ -113,7 +113,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
     let m = p.m;
     let free = w.confirm.is_none();
     let open = free && v.sibo.is_none();
-    let title = gu.title_msg(0x14).unwrap_or_else(|| "Equipment".into());
+    let title = gu.title_msg(0x14).unwrap_or_else(|| i18n::tr("Equipment").into());
     let (mut grid, mut list, mut sibo) = (None, None, None);
     let mut found = super::lists::found(p, w, "pupset");
     p.panel(
@@ -129,7 +129,8 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                 ui.add_space(16.0);
                 ui.vertical(|ui| {
                     ui.set_width(COL_W);
-                    heading(ui, m, &gu.sprite_caption("menu    framesus", 125).unwrap_or_else(|| "Automaton".into()));
+                    let auto_head = gu.sprite_caption("menu    framesus", 125).unwrap_or_else(|| "Automaton".into());
+                    heading(ui, m, i18n::tr(&auto_head));
                     // The other side's rows take a click only while nothing is picked (its focus moves first).
                     grid = rows(
                         ui,
@@ -149,23 +150,27 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                             heading(
                                 ui,
                                 m,
-                                &gu.focus_text("menu    pupsibor", 0)[1].clone().unwrap_or_else(|| "Element".into()),
+                                &gu.focus_text("menu    pupsibor", 0)[1]
+                                    .clone()
+                                    .unwrap_or_else(|| i18n::tr("Element").into()),
                             );
                             let el: Vec<(String, Option<u16>, u32)> = elements
                                 .iter()
                                 .enumerate()
                                 .map(|(e, s)| {
-                                    (
-                                        if s.is_empty() { ELEMENTS[e].to_string() } else { s.clone() },
-                                        None,
-                                        crate::inventory::TINT_WHITE,
-                                    )
+                                    // 日本語時はスキル名 Wind/Dark との衝突を避け属性名ヘルパーを使う。
+                                    let text = if i18n::is_ja() || s.is_empty() {
+                                        i18n::element_name(e).to_string()
+                                    } else {
+                                        s.clone()
+                                    };
+                                    (text, None, crate::inventory::TINT_WHITE)
                                 })
                                 .collect();
                             sibo = rows(ui, m, w, "pupset sibo", &el, *r as usize - 1, (free, free));
                         }
                         None => {
-                            heading(ui, m, "Parts");
+                            heading(ui, m, i18n::tr("Parts"));
                             if super::lists::rows_or(ui, m, &mut found) {
                                 return;
                             }
@@ -191,7 +196,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                             .family(FontFamily::Name(STRONG.into()))
                             .color(m.theme.color("gold")),
                     );
-                    let cost: Vec<&str> = costs.iter().map(|&e| ELEMENTS[e]).collect();
+                    let cost: Vec<&str> = costs.iter().map(|&e| i18n::element_name(e)).collect();
                     if !cost.is_empty() {
                         ui.label(egui::RichText::new(cost.join(" ")).size(m.theme.small).color(m.theme.color("muted")));
                     }

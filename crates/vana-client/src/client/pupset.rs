@@ -871,8 +871,14 @@ pub(super) fn look(w: &World, gu: &GameUi) -> Option<Look> {
     let s = w.pupset.as_ref()?;
     // The cells' captions (framesus 44 "Head", 126 "Frame"), the attachments numbered.
     let slot_label = |i: usize| match i {
-        0 => gu.sprite_caption("menu    framesus", 44).unwrap_or_else(|| "Head".into()),
-        1 => gu.sprite_caption("menu    framesus", 126).unwrap_or_else(|| "Frame".into()),
+        0 => gu
+            .sprite_caption("menu    framesus", 44)
+            .map(|s| super::i18n::tr(&s).to_string())
+            .unwrap_or_else(|| super::i18n::tr("Head").into()),
+        1 => gu
+            .sprite_caption("menu    framesus", 126)
+            .map(|s| super::i18n::tr(&s).to_string())
+            .unwrap_or_else(|| super::i18n::tr("Frame").into()),
         _ => format!("{}", i - 1),
     };
     let slots = (0..14)
@@ -886,9 +892,13 @@ pub(super) fn look(w: &World, gu: &GameUi) -> Option<Look> {
     let list = rows(w, s)
         .iter()
         .map(|r| match *r {
-            Row::Element => {
-                (gu.sprite_caption("menu    framesus", 129).unwrap_or_else(|| "Element".into()), None, WHITE)
-            }
+            Row::Element => (
+                gu.sprite_caption("menu    framesus", 129)
+                    .map(|s| super::i18n::tr(&s).to_string())
+                    .unwrap_or_else(|| super::i18n::tr("Element").into()),
+                None,
+                WHITE,
+            ),
             Row::RemoveAll => (w.battle.as_ref().and_then(|b| b.group9(0xe3)).unwrap_or_default(), None, REMOVE_ALL),
             Row::Item(id) => (item_name(w, id), Some(id), tint(w, s, id)),
         })

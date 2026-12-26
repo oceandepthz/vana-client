@@ -5,6 +5,7 @@
 use super::super::World;
 use super::super::bluset::{self, RowLook};
 use super::super::game_ui::GameUi;
+use super::super::i18n;
 use super::craft::tint;
 use super::{Panels, STRONG, Title};
 use egui::{Align2, Color32, FontFamily, FontId, Rect, Sense, Ui, pos2, vec2};
@@ -104,7 +105,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
     let free = w.confirm.is_none();
     let open = free && v.sibo.is_none();
     let note = format!("{}/{}", v.used, v.total);
-    let title = gu.title_msg(0x8d).unwrap_or_else(|| "Blue Magic".into());
+    let title = gu.title_msg(0x8d).unwrap_or_else(|| i18n::tr("Blue Magic").into());
     let (mut equip, mut inven, mut sibo) = (None, None, None);
     let mut found = super::lists::found(p, w, "bluset");
     p.panel(
@@ -115,7 +116,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
             ui.horizontal_top(|ui| {
                 ui.vertical(|ui| {
                     ui.set_width(COL_W);
-                    heading(ui, m, "Set Spells");
+                    heading(ui, m, i18n::tr("Set Spells"));
                     // The other list's rows take a click only while nothing is picked (its focus moves first).
                     equip = rows(
                         ui,
@@ -135,7 +136,9 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                             heading(
                                 ui,
                                 m,
-                                &gu.focus_text("menu    bluesibo", 0)[1].clone().unwrap_or_else(|| "Type".into()),
+                                &gu.focus_text("menu    bluesibo", 0)[1]
+                                    .clone()
+                                    .unwrap_or_else(|| i18n::tr("Type").into()),
                             );
                             let fam: Vec<RowLook> = families
                                 .iter()
@@ -149,7 +152,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                             sibo = rows(ui, m, gu, "bluset sibo", &fam, *r as usize - 1, (free, free, false));
                         }
                         None => {
-                            heading(ui, m, "Spells");
+                            heading(ui, m, i18n::tr("Spells"));
                             if super::lists::rows_or(ui, m, &mut found) {
                                 return;
                             }
