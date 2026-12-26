@@ -385,7 +385,7 @@ impl Modern {
         p.text(
             pos2(title.min.x, title.center().y),
             Align2::LEFT_CENTER,
-            "Update",
+            super::super::i18n::tr("Update"),
             FontId::new(size, FontFamily::Name(super::STRONG.into())),
             self.theme.color("gold"),
         );

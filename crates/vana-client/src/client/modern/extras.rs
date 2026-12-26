@@ -91,7 +91,8 @@ fn timers_panel(p: &mut Panels, w: &mut World) {
             continue;
         };
         let folded = !w.timers.out || w.timers.folded & (1 << k) != 0;
-        let title = if win.title.is_empty() { SECTIONS[k].to_string() } else { win.title.clone() };
+        let title =
+            if win.title.is_empty() { super::super::i18n::tr(SECTIONS[k]).to_string() } else { win.title.clone() };
         let heading = format!("{} ({n})", if win.heading.is_empty() { &title } else { &win.heading });
         m.set_title(key, &title);
         let toggle = edge_window(p, key, WIDTH, true, folded, &title, |ui, held, fixed, body| {
@@ -102,7 +103,11 @@ fn timers_panel(p: &mut Panels, w: &mut World) {
             ui.add_space(4.0);
             edge_body(ui, key, fixed, f32::INFINITY, |ui| {
                 if n == 0 {
-                    ui.label(egui::RichText::new("None now").size(m.theme.small).color(m.theme.color("muted")));
+                    ui.label(
+                        egui::RichText::new(super::super::i18n::tr("None now"))
+                            .size(m.theme.small)
+                            .color(m.theme.color("muted")),
+                    );
                 }
                 section_body(ui, m, &secs[k], k, pulse, &paint)
             });
@@ -1189,7 +1194,7 @@ pub(super) fn timers_body(
         }
         ui.add_space(4.0);
         let shut = folded & (1 << k) != 0;
-        if header(ui, m, &format!("{} ({n})", SECTIONS[k]), !shut).clicked() {
+        if header(ui, m, &format!("{} ({n})", super::super::i18n::tr(SECTIONS[k])), !shut).clicked() {
             fold = Some(k);
         }
         if shut {
@@ -1287,9 +1292,9 @@ fn icon_group(
             );
             m.tip_with(ui, cell, || {
                 let body = match () {
-                    _ if row.total <= 0.0 => "Its length is not known.".to_string(),
-                    _ if waiting => "Past its expected end.".to_string(),
-                    _ => format!("{} left of {}", clock(row.left), clock(row.total)),
+                    _ if row.total <= 0.0 => super::super::i18n::tr("Its length is not known.").to_string(),
+                    _ if waiting => super::super::i18n::tr("Past its expected end.").to_string(),
+                    _ => super::super::i18n::timer_left_of(&clock(row.left), &clock(row.total)),
                 };
                 (row.name.clone(), body)
             });
@@ -1373,7 +1378,7 @@ fn minimap_panel(p: &mut Panels, w: &mut World) {
     let img = if win.is_some() { w.minimap.as_mut().and_then(|o| o.modern_image()) } else { None };
     // Its layer is made when it first draws (once its map is in), as the built-in's was: over Wide Scan's.
     let (Some(win), Some(img), Some(f)) = (win, img, w.minimap_frame.as_ref()) else { return };
-    let title = if win.title.is_empty() { "Map".to_string() } else { win.title.clone() };
+    let title = if win.title.is_empty() { super::super::i18n::tr("Map").to_string() } else { win.title.clone() };
     let (m, ctx) = (p.m, p.ctx);
     let tex = map_texture(m, ctx, &img);
     // Its size once resized (the place's w), else Small / Medium / Large as big on screen as the retail-drawn one:
@@ -1687,170 +1692,199 @@ fn widescan_panel(p: &mut Panels, w: &mut World) {
     let mut show_all = false;
     let mut cancel = false;
     let mut scan = false;
-    let toggle = edge_window(p, "widescan", 290.0, true, folded, "Wide Scan", |ui, held, fixed, body| {
-        let count = if filtered {
-            format!("Wide Scan ({} of {all})", rows.len())
-        } else {
-            format!("Wide Scan ({})", rows.len())
-        };
-        let hresp = flyout_header(ui, m, &count, held);
-        if !body {
-            return hresp.clicked();
-        }
-        ui.add_space(4.0);
-        // Scan now (between the 10-s refreshes: camping a notorious monster); greyed while a list comes in.
-        let label = if streaming { "Scanning..." } else { "Scan" };
-        ui.horizontal(|ui| {
-            let s = kit::Btn { off: streaming, ..Default::default() };
-            if kit::clicked(&kit::chip(ui, m, label, s, None), s) {
-                scan = true;
+    let toggle = edge_window(
+        p,
+        "widescan",
+        290.0,
+        true,
+        folded,
+        super::super::i18n::tr("Wide Scan"),
+        |ui, held, fixed, body| {
+            let count = super::super::i18n::widescan_count(rows.len(), filtered.then_some(all));
+            let hresp = flyout_header(ui, m, &count, held);
+            if !body {
+                return hresp.clicked();
             }
-            if area.is_some() && kit::chip(ui, m, "Show all", kit::Btn::default(), None).clicked() {
-                show_all = true;
-            }
-        });
-        ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 4.0;
-            // No players chip: LSB's Wide Scan lists only NPCs and monsters (CZoneEntities::WideScan).
-            for (bit, label) in [(2u8, "NPCs"), (4, "Monsters")] {
-                let on = kinds & bit != 0;
-                if kit::chip(ui, m, label, kit::Btn { lit: on, ..Default::default() }, Some(kind_colour(m, bit)))
-                    .clicked()
-                {
-                    flip ^= bit;
-                }
-            }
-        });
-        ui.add_space(4.0);
-        // The name field: a click takes the keys (Enter keeps the filter, Escape clears it); the cross clears it.
-        let (fr, fresp) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
-        ui.painter().rect_filled(fr, 5.0, m.theme.color("charcoal"));
-        ui.painter().rect_stroke(
-            fr,
-            5.0,
-            Stroke::new(1.0, if typing { m.theme.color("focus") } else { m.theme.color("bronze").gamma_multiply(0.6) }),
-            egui::StrokeKind::Inside,
-        );
-        let font = FontId::proportional(m.theme.small);
-        let (text, col) = if find.is_empty() && !typing {
-            ("Filter by name".to_string(), m.theme.color("muted"))
-        } else {
-            (find.clone(), m.theme.color("text"))
-        };
-        let tr = ui.painter().with_clip_rect(fr.shrink(3.0)).text(
-            pos2(fr.min.x + 8.0, fr.center().y),
-            Align2::LEFT_CENTER,
-            text,
-            font,
-            col,
-        );
-        if typing && (ui.input(|i| i.time) * 2.0) as i64 % 2 == 0 {
-            let x = if find.is_empty() { fr.min.x + 8.0 } else { tr.max.x + 1.0 };
-            ui.painter().vline(
-                x,
-                (fr.center().y - 7.0)..=(fr.center().y + 7.0),
-                Stroke::new(1.5, m.theme.color("text")),
-            );
-        }
-        if !find.is_empty() {
-            let xr = Rect::from_center_size(pos2(fr.max.x - 12.0, fr.center().y), vec2(16.0, 16.0));
-            let x = ui.interact(xr, egui::Id::unique("scan filter clear"), Sense::click());
-            let xc = if x.hovered() { m.theme.color("text") } else { m.theme.color("muted") };
-            ui.painter().text(
-                xr.center(),
-                Align2::CENTER_CENTER,
-                "\u{00d7}",
-                FontId::proportional(m.theme.small + 2.0),
-                xc,
-            );
-            clear |= x.clicked();
-        }
-        field_click = fresp.clicked();
-        if picking {
+            ui.add_space(4.0);
+            // Scan now (between the 10-s refreshes: camping a notorious monster); greyed while a list comes in.
+            let label = super::super::i18n::tr(if streaming { "Scanning..." } else { "Scan" });
             ui.horizontal(|ui| {
-                ui.label(
-                    egui::RichText::new("Click the map where to look.")
-                        .size(m.theme.small)
-                        .color(m.theme.color("focus")),
-                );
-                if ui.button(egui::RichText::new("Cancel").size(m.theme.small)).clicked() {
-                    cancel = true;
+                let s = kit::Btn { off: streaming, ..Default::default() };
+                if kit::clicked(&kit::chip(ui, m, label, s, None), s) {
+                    scan = true;
+                }
+                if area.is_some()
+                    && kit::chip(ui, m, super::super::i18n::tr("Show all"), kit::Btn::default(), None).clicked()
+                {
+                    show_all = true;
                 }
             });
-        }
-        ui.add_space(4.0);
-        if rows.is_empty() && filtered && all > 0 {
-            ui.label(
-                egui::RichText::new("Nothing matches the filter.").size(m.theme.small).color(m.theme.color("muted")),
-            );
-        }
-        let room = if fixed { ui.available_height() } else { 320.0 };
-        egui::ScrollArea::vertical().max_height(room).min_scrolled_height(room).auto_shrink([false, !fixed]).show(
-            ui,
-            |ui| {
-                for (e, name) in rows.iter() {
-                    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::click());
-                    let on = e.index == tracked;
-                    if on || resp.hovered() {
-                        ui.painter().rect_filled(
-                            r,
-                            4.0,
-                            m.theme.color("focus").gamma_multiply(if on { 0.35 } else { 0.15 }),
-                        );
-                    }
-                    let col = kind_colour(m, kind_bit(e.kind));
-                    let d = (e.dx as f32).hypot(e.dz as f32);
-                    let info = if e.level > 0 { format!("Lv{} {d:.0}", e.level) } else { format!("{d:.0}") };
-                    let info_r = ui.painter().text(
-                        pos2(r.max.x - 26.0, r.center().y),
-                        Align2::RIGHT_CENTER,
-                        info,
-                        FontId::monospace(m.theme.small - 1.0),
-                        m.theme.color("muted"),
-                    );
-                    let room = info_r.min.x - 8.0 - r.min.x - 4.0;
-                    let (shown, font) = super::kit::fit(ui, name, &FontId::proportional(m.theme.small), room, 0.85);
-                    ui.painter().text(pos2(r.min.x + 4.0, r.center().y), Align2::LEFT_CENTER, shown, font, col);
-                    arrow(
-                        ui.painter(),
-                        pos2(r.max.x - 12.0, r.center().y),
-                        (-(e.dz as f32)).atan2(e.dx as f32),
-                        6.0,
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 4.0;
+                // No players chip: LSB's Wide Scan lists only NPCs and monsters (CZoneEntities::WideScan).
+                for (bit, label) in [(2u8, "NPCs"), (4, "Monsters")] {
+                    let on = kinds & bit != 0;
+                    if kit::chip(
+                        ui,
                         m,
-                    );
-                    if picked == Some(e.index) {
-                        ui.painter().rect_stroke(
-                            r,
-                            4.0,
-                            Stroke::new(1.5, m.theme.color("gold")),
-                            egui::StrokeKind::Inside,
-                        );
-                    }
-                    // A click (or right click) opens the row's options, retail's mapscan: Track target (not a player's),
-                    // Narrow down range.
-                    if resp.clicked() || resp.secondary_clicked() {
-                        chose = Some(e.index);
-                    }
-                    if picked == Some(e.index) {
-                        ui.horizontal(|ui| {
-                            ui.add_space(12.0);
-                            let track = if e.index == tracked { "Stop tracking" } else { "Track target" };
-                            let s = kit::Btn { off: e.kind == 0, ..Default::default() };
-                            if kit::clicked(&kit::chip(ui, m, track, s, None), s) {
-                                pick = Some(e.index);
-                            }
-                            if kit::chip(ui, m, "Narrow down range", kit::Btn::default(), None).clicked() {
-                                narrow = true;
-                            }
-                        });
-                        ui.add_space(4.0);
+                        super::super::i18n::tr(label),
+                        kit::Btn { lit: on, ..Default::default() },
+                        Some(kind_colour(m, bit)),
+                    )
+                    .clicked()
+                    {
+                        flip ^= bit;
                     }
                 }
-            },
-        );
-        hresp.clicked()
-    });
+            });
+            ui.add_space(4.0);
+            // The name field: a click takes the keys (Enter keeps the filter, Escape clears it); the cross clears it.
+            let (fr, fresp) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
+            ui.painter().rect_filled(fr, 5.0, m.theme.color("charcoal"));
+            ui.painter().rect_stroke(
+                fr,
+                5.0,
+                Stroke::new(
+                    1.0,
+                    if typing { m.theme.color("focus") } else { m.theme.color("bronze").gamma_multiply(0.6) },
+                ),
+                egui::StrokeKind::Inside,
+            );
+            let font = FontId::proportional(m.theme.small);
+            let (text, col) = if find.is_empty() && !typing {
+                (super::super::i18n::tr("Filter by name").to_string(), m.theme.color("muted"))
+            } else {
+                (find.clone(), m.theme.color("text"))
+            };
+            let tr = ui.painter().with_clip_rect(fr.shrink(3.0)).text(
+                pos2(fr.min.x + 8.0, fr.center().y),
+                Align2::LEFT_CENTER,
+                text,
+                font,
+                col,
+            );
+            if typing && (ui.input(|i| i.time) * 2.0) as i64 % 2 == 0 {
+                let x = if find.is_empty() { fr.min.x + 8.0 } else { tr.max.x + 1.0 };
+                ui.painter().vline(
+                    x,
+                    (fr.center().y - 7.0)..=(fr.center().y + 7.0),
+                    Stroke::new(1.5, m.theme.color("text")),
+                );
+            }
+            if !find.is_empty() {
+                let xr = Rect::from_center_size(pos2(fr.max.x - 12.0, fr.center().y), vec2(16.0, 16.0));
+                let x = ui.interact(xr, egui::Id::unique("scan filter clear"), Sense::click());
+                let xc = if x.hovered() { m.theme.color("text") } else { m.theme.color("muted") };
+                ui.painter().text(
+                    xr.center(),
+                    Align2::CENTER_CENTER,
+                    "\u{00d7}",
+                    FontId::proportional(m.theme.small + 2.0),
+                    xc,
+                );
+                clear |= x.clicked();
+            }
+            field_click = fresp.clicked();
+            if picking {
+                ui.horizontal(|ui| {
+                    ui.label(
+                        egui::RichText::new(super::super::i18n::tr("Click the map where to look."))
+                            .size(m.theme.small)
+                            .color(m.theme.color("focus")),
+                    );
+                    if ui.button(egui::RichText::new(super::super::i18n::tr("Cancel")).size(m.theme.small)).clicked() {
+                        cancel = true;
+                    }
+                });
+            }
+            ui.add_space(4.0);
+            if rows.is_empty() && filtered && all > 0 {
+                ui.label(
+                    egui::RichText::new(super::super::i18n::tr("Nothing matches the filter."))
+                        .size(m.theme.small)
+                        .color(m.theme.color("muted")),
+                );
+            }
+            let room = if fixed { ui.available_height() } else { 320.0 };
+            egui::ScrollArea::vertical().max_height(room).min_scrolled_height(room).auto_shrink([false, !fixed]).show(
+                ui,
+                |ui| {
+                    for (e, name) in rows.iter() {
+                        let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::click());
+                        let on = e.index == tracked;
+                        if on || resp.hovered() {
+                            ui.painter().rect_filled(
+                                r,
+                                4.0,
+                                m.theme.color("focus").gamma_multiply(if on { 0.35 } else { 0.15 }),
+                            );
+                        }
+                        let col = kind_colour(m, kind_bit(e.kind));
+                        let d = (e.dx as f32).hypot(e.dz as f32);
+                        let info = if e.level > 0 { format!("Lv{} {d:.0}", e.level) } else { format!("{d:.0}") };
+                        let info_r = ui.painter().text(
+                            pos2(r.max.x - 26.0, r.center().y),
+                            Align2::RIGHT_CENTER,
+                            info,
+                            FontId::monospace(m.theme.small - 1.0),
+                            m.theme.color("muted"),
+                        );
+                        let room = info_r.min.x - 8.0 - r.min.x - 4.0;
+                        let (shown, font) = super::kit::fit(ui, name, &FontId::proportional(m.theme.small), room, 0.85);
+                        ui.painter().text(pos2(r.min.x + 4.0, r.center().y), Align2::LEFT_CENTER, shown, font, col);
+                        arrow(
+                            ui.painter(),
+                            pos2(r.max.x - 12.0, r.center().y),
+                            (-(e.dz as f32)).atan2(e.dx as f32),
+                            6.0,
+                            m,
+                        );
+                        if picked == Some(e.index) {
+                            ui.painter().rect_stroke(
+                                r,
+                                4.0,
+                                Stroke::new(1.5, m.theme.color("gold")),
+                                egui::StrokeKind::Inside,
+                            );
+                        }
+                        // A click (or right click) opens the row's options, retail's mapscan: Track target (not a player's),
+                        // Narrow down range.
+                        if resp.clicked() || resp.secondary_clicked() {
+                            chose = Some(e.index);
+                        }
+                        if picked == Some(e.index) {
+                            ui.horizontal(|ui| {
+                                ui.add_space(12.0);
+                                let track = super::super::i18n::tr(if e.index == tracked {
+                                    "Stop tracking"
+                                } else {
+                                    "Track target"
+                                });
+                                let s = kit::Btn { off: e.kind == 0, ..Default::default() };
+                                if kit::clicked(&kit::chip(ui, m, track, s, None), s) {
+                                    pick = Some(e.index);
+                                }
+                                if kit::chip(
+                                    ui,
+                                    m,
+                                    super::super::i18n::tr("Narrow down range"),
+                                    kit::Btn::default(),
+                                    None,
+                                )
+                                .clicked()
+                                {
+                                    narrow = true;
+                                }
+                            });
+                            ui.add_space(4.0);
+                        }
+                    }
+                },
+            );
+            hresp.clicked()
+        },
+    );
     if flip != 0 {
         *p.scan_kinds ^= flip;
         *p.changed = true;

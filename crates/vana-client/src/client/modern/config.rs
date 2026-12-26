@@ -1991,8 +1991,9 @@ pub(super) fn mods_page(
     }
     if let Some((i, yes)) = s.m_remove {
         let name = s.mods_rows(false).0.get(i).map_or(String::new(), |p| p.0.clone());
-        let q = format!("Uninstall {name}? Its folder in the mods folder is deleted.");
-        if let Some(a) = kit::yes_no(ui, m, &q, ["Yes", "No"], yes, m.theme.small) {
+        let q = super::super::i18n::mod_uninstall_confirm(&name);
+        let yn = [super::super::i18n::tr("Yes"), super::super::i18n::tr("No")];
+        if let Some(a) = kit::yes_no(ui, m, &q, yn, yes, m.theme.small) {
             act.push(ModDo::Remove(a));
         }
         return None;
@@ -2001,16 +2002,19 @@ pub(super) fn mods_page(
     let at = if open { Some(s.m_mods) } else { None };
     let on = |st: usize| at.filter(|a| a.0 == st).map(|a| a.1);
     let busy = state.and_then(|m| m.installing());
-    let top: &[&str] =
-        if lua && s.in_game { &["Install from File...", "Download Standard Mods"] } else { &["Install from File..."] };
-    if let Some(k) = kit::buttons(ui, m, top, on(0), 0, if busy.is_some() { 0b11 } else { 0 }) {
+    let top: Vec<&str> = if lua && s.in_game {
+        vec![super::super::i18n::tr("Install from File..."), super::super::i18n::tr("Download Standard Mods")]
+    } else {
+        vec![super::super::i18n::tr("Install from File...")]
+    };
+    if let Some(k) = kit::buttons(ui, m, &top, on(0), 0, if busy.is_some() { 0b11 } else { 0 }) {
         act.push(ModDo::Press(0, k));
     }
     if let Some((slug, pm)) = &busy {
-        mods_note(ui, m, &format!("Installing {slug}: {}%", pm / 10), "gold");
+        mods_note(ui, m, &super::super::i18n::mod_installing_pct(slug, pm / 10), "gold");
     }
     if let Some(e) = state.and_then(|m| m.error.as_ref()) {
-        mods_note(ui, m, &format!("The last install failed: {e}"), "hp");
+        mods_note(ui, m, &super::super::i18n::mod_last_install_failed(e), "hp");
     }
     ui.add_space(6.0);
     let server = cat.dual && cat.server;
@@ -2019,22 +2023,27 @@ pub(super) fn mods_page(
     let first = if lua { first_row(lua) } else { dats_data_start(s, cat) };
     let toggle = |ui: &mut Ui, enabled: bool, cur: Option<usize>, act: &mut Vec<ModDo>, st: usize| {
         let t = Btn { lit: enabled, cursor: cur == Some(0), off: false };
-        if kit::clicked(&kit::button(ui, m, if enabled { "ON" } else { "OFF" }, 64.0, t), t) {
+        if kit::clicked(&kit::button(ui, m, super::super::i18n::tr(if enabled { "ON" } else { "OFF" }), 64.0, t), t) {
             act.push(ModDo::Press(st, 0));
         }
     };
     let offer_rows = |ui: &mut Ui, act: &mut Vec<ModDo>, base: usize, hover: &mut Option<usize>| {
         for (k, o) in offers.iter().enumerate() {
             if k == 0 && !o.catalogue {
-                mods_heading(ui, m, "Found in the Downloads folder");
+                mods_heading(ui, m, super::super::i18n::tr("Found in the Downloads folder"));
             }
             if o.catalogue && offers.get(k.wrapping_sub(1)).is_none_or(|p| !p.catalogue) {
-                mods_heading(ui, m, "From the catalogue");
+                mods_heading(ui, m, super::super::i18n::tr("From the catalogue"));
             }
             let st = base + k;
             let (_, r) = kit::line_elided(ui, m, &o.label, on(st).is_some(), follow, |ui| {
                 let b = Btn { cursor: on(st).is_some(), off: busy.is_some(), ..Default::default() };
-                if kit::clicked(&kit::button(ui, m, o.button, 0.0, b), b) {
+                let btn_label = if o.button == "Update" {
+                    super::super::i18n::t("Update", "更新")
+                } else {
+                    super::super::i18n::tr(o.button)
+                };
+                if kit::clicked(&kit::button(ui, m, btn_label, 0.0, b), b) {
                     act.push(ModDo::Press(st, 0));
                 }
             });
@@ -2048,18 +2057,23 @@ pub(super) fn mods_page(
     };
     if lua {
         if n == 0 {
-            mods_note(ui, m, "No mods installed yet: Download Standard Mods, or Install from File.", "muted");
+            mods_note(
+                ui,
+                m,
+                super::super::i18n::tr("No mods installed yet: Download Standard Mods, or Install from File."),
+                "muted",
+            );
         }
         for (i, (name, enabled)) in packs.iter().enumerate() {
             let st = first + i;
             let cur = on(st);
             let (_, r) = kit::line_elided(ui, m, name, cur.is_some(), follow, |ui| {
                 let un = Btn { cursor: cur == Some(2), ..Default::default() };
-                if kit::clicked(&kit::button(ui, m, "Uninstall", 0.0, un), un) {
+                if kit::clicked(&kit::button(ui, m, super::super::i18n::tr("Uninstall"), 0.0, un), un) {
                     act.push(ModDo::Press(st, 2));
                 }
                 let set = Btn { cursor: cur == Some(1), off: !has_page(s, i), ..Default::default() };
-                if kit::clicked(&kit::button(ui, m, "Settings", 0.0, set), set) {
+                if kit::clicked(&kit::button(ui, m, super::super::i18n::tr("Settings"), 0.0, set), set) {
                     act.push(ModDo::Press(st, 1));
                 }
                 toggle(ui, *enabled, cur, act, st);
@@ -2074,15 +2088,20 @@ pub(super) fn mods_page(
         offer_rows(ui, act, first + n, &mut hover);
         return hover;
     }
-    let available = format!("Available ({})", offers.len());
-    if let Some(k) =
-        kit::tab_strip(ui, m, "dat tabs", &["Installed", &available], s.m_dat_tab.min(1), at.is_some_and(|a| a.0 == 1))
-    {
+    let available = super::super::i18n::mod_available_tab(offers.len());
+    if let Some(k) = kit::tab_strip(
+        ui,
+        m,
+        "dat tabs",
+        &[super::super::i18n::tr("Installed"), &available],
+        s.m_dat_tab.min(1),
+        at.is_some_and(|a| a.0 == 1),
+    ) {
         act.push(ModDo::DatTab(k));
     }
     if s.m_dat_tab == 0 {
         if n == 0 {
-            mods_note(ui, m, "No DAT packs installed.", "muted");
+            mods_note(ui, m, super::super::i18n::tr("No DAT packs installed."), "muted");
         }
         let pack_first = first_row(false);
         for (i, (name, enabled)) in packs.iter().enumerate() {
@@ -2090,7 +2109,7 @@ pub(super) fn mods_page(
             let cur = on(st);
             let (_, r) = kit::line_elided(ui, m, &format!("{}. {name}", i + 1), cur.is_some(), follow, |ui| {
                 let un = Btn { cursor: cur == Some(3), ..Default::default() };
-                if kit::clicked(&kit::button(ui, m, "Uninstall", 0.0, un), un) {
+                if kit::clicked(&kit::button(ui, m, super::super::i18n::tr("Uninstall"), 0.0, un), un) {
                     act.push(ModDo::Press(st, 3));
                 }
                 let ch = match cur {
@@ -2111,29 +2130,32 @@ pub(super) fn mods_page(
     }
     if cat.dual {
         ui.add_space(6.0);
-        if let Some(k) = kit::tab_strip(ui, m, "dats src", &CAT_SRC, cat.server as usize, at.is_some_and(|a| a.0 == 2))
+        let cat_src = CAT_SRC.map(super::super::i18n::tr);
+        if let Some(k) = kit::tab_strip(ui, m, "dats src", &cat_src, cat.server as usize, at.is_some_and(|a| a.0 == 2))
         {
             act.push(ModDo::DatSource(k));
         }
     }
     let has_catalogue = offers.iter().any(|o| o.catalogue);
     if offers.is_empty() {
-        mods_note(ui, m, "Nothing found in the Downloads folder.", "muted");
+        mods_note(ui, m, super::super::i18n::tr("Nothing found in the Downloads folder."), "muted");
     }
     if cat.dual && !has_catalogue {
         let text = if server {
             if s.catalogue_keys.is_empty() {
-                "Set the server on login or paste a catalogue URL.".into()
+                super::super::i18n::tr("Set the server on login or paste a catalogue URL.").into()
             } else if let Some(e) = state.and_then(|m| m.server_dat_error.as_ref()) {
-                format!("The server DAT catalogue could not be read: {e}")
+                super::super::i18n::mod_server_dat_err(e)
             } else {
-                "No server catalogue is configured for this server.".into()
+                super::super::i18n::tr("No server catalogue is configured for this server.").into()
             }
         } else {
             match state.and_then(|m| m.dat_error.as_ref()) {
-                Some(e) => format!("The standard DAT catalogue could not be read: {e}"),
-                None if state.is_some_and(|m| m.loading()) => "Reading the list from GitHub...".into(),
-                None => "No standard DAT packs are listed.".into(),
+                Some(e) => super::super::i18n::mod_std_dat_err(e),
+                None if state.is_some_and(|m| m.loading()) => {
+                    super::super::i18n::tr("Reading the list from GitHub...").into()
+                }
+                None => super::super::i18n::tr("No standard DAT packs are listed.").into(),
             }
         };
         mods_note(ui, m, &text, "muted");
@@ -2141,8 +2163,8 @@ pub(super) fn mods_page(
     offer_rows(ui, act, first, &mut hover);
     if !cat.dual {
         if let Some(e) = state.and_then(|m| m.dat_error.as_ref()).filter(|_| !offers.iter().any(|o| o.catalogue)) {
-            mods_heading(ui, m, "From the catalogue");
-            mods_note(ui, m, &format!("The catalogue could not be read: {e}"), "muted");
+            mods_heading(ui, m, super::super::i18n::tr("From the catalogue"));
+            mods_note(ui, m, &super::super::i18n::mod_catalogue_err(e), "muted");
         }
     }
     hover
@@ -2196,7 +2218,7 @@ fn keys_page(
     follow: bool,
     click: &mut Option<Click>,
 ) {
-    let title = if name == "k1assign" { "Key Assignment 1" } else { "Key Assignment 2" };
+    let title = super::super::i18n::tr(if name == "k1assign" { "Key Assignment 1" } else { "Key Assignment 2" });
     ui.label(
         egui::RichText::new(title)
             .size(m.theme.ui)
@@ -2268,7 +2290,7 @@ pub fn lobby_settings(c: &ConfigUi) -> bool {
 /// The help for our page's cursor.
 fn ours_help(s: &SettingsUi) -> String {
     if s.nr_browse.is_some() {
-        return NR_PICK_HELP.into();
+        return super::super::i18n::tr(NR_PICK_HELP).into();
     }
     if s.on_mods_page() { mods_help(s, &ModsCatalogue::default()) } else { s.view().help }
 }
@@ -2902,9 +2924,12 @@ pub(super) fn row_detail(s: &SettingsUi, st: usize, cat: &ModsCatalogue) -> Opti
     if lua && i < packs.len() {
         let info = s.mod_id(i).and_then(|id| s.lua_info.get(&id).cloned()).unwrap_or_default();
         let text = info.details();
-        let mut facts = vec![("State", if packs[i].1 { "On" } else { "Off" }.to_string())];
+        let mut facts = vec![(
+            super::super::i18n::tr_static("State"),
+            super::super::i18n::tr(if packs[i].1 { "On" } else { "Off" }).to_string(),
+        )];
         if !info.version.is_empty() {
-            facts.insert(0, ("Version", info.version));
+            facts.insert(0, (super::super::i18n::tr_static("Version"), info.version));
         }
         return Some(Detail { name: packs[i].0.clone(), text, facts });
     }
@@ -2921,24 +2946,30 @@ pub(super) fn row_detail(s: &SettingsUi, st: usize, cat: &ModsCatalogue) -> Opti
 /// The DATs / Mods page's help line: the cursor's row's.
 pub(super) fn mods_help(s: &SettingsUi, cat: &ModsCatalogue) -> String {
     if s.mods_state().is_some_and(|m| m.browse.is_some()) {
-        return "Up / Down: a folder or an archive. Enter: open the folder, or install the archive (a mod's folder too). Escape: back.".into();
+        return super::super::i18n::tr(
+            "Up / Down: a folder or an archive. Enter: open the folder, or install the archive (a mod's folder too). Escape: back.",
+        )
+        .into();
     }
     let lua = s.lua_page();
     let first = if lua { first_row(lua) } else { dats_data_start(s, cat) };
     let (packs, offers) = s.mods_rows(cat.dual && cat.server);
     let (st, b) = s.m_mods;
     match st {
-        0 if b == 1 && lua => "Download Standard Mods: our mods on GitHub, each to install with a press.".into(),
-        0 => "Install from File: pick an archive (zip, 7z, rar) or a mod's folder.".into(),
-        1 if !lua => "Left / Right or Tab: Installed or Available.".into(),
-        2 if !lua && s.m_dat_tab == 1 && cat.dual => "Left / Right or Tab: Standard or Server catalogue.".into(),
-        st if st >= first && st - first < packs.len() && (lua || s.m_dat_tab == 0) => {
-            if lua {
-                "Left / Right: ON / OFF, Settings, Uninstall. ON starts the mod at once, OFF stops it.".into()
-            } else {
-                "Left / Right: ON / OFF, the order (the higher pack wins), Uninstall. Takes effect on restart.".into()
-            }
+        0 if b == 1 && lua => {
+            super::super::i18n::tr("Download Standard Mods: our mods on GitHub, each to install with a press.").into()
         }
+        0 => super::super::i18n::tr("Install from File: pick an archive (zip, 7z, rar) or a mod's folder.").into(),
+        1 if !lua => super::super::i18n::tr("Left / Right or Tab: Installed or Available.").into(),
+        2 if !lua && s.m_dat_tab == 1 && cat.dual => {
+            super::super::i18n::tr("Left / Right or Tab: Standard or Server catalogue.").into()
+        }
+        st if st >= first && st - first < packs.len() && (lua || s.m_dat_tab == 0) => super::super::i18n::tr(if lua {
+            "Left / Right: ON / OFF, Settings, Uninstall. ON starts the mod at once, OFF stops it."
+        } else {
+            "Left / Right: ON / OFF, the order (the higher pack wins), Uninstall. Takes effect on restart."
+        })
+        .into(),
         st if st >= first => {
             let k = if lua { st - first - packs.len() } else { st - first };
             offers.get(k).map_or_else(String::new, |o| o.help.clone())

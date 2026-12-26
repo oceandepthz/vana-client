@@ -389,8 +389,12 @@ pub struct Progress {
 
 pub enum Job {
     Running(Progress),
-    /// Lines to show; whether a restart finishes it.
-    Done(Vec<String>, bool),
+    /// 表示行、ゲームファイル更新によるリロード要否、再起動要否。
+    Done {
+        lines: Vec<String>,
+        reload: bool,
+        restart: bool,
+    },
     Failed(String),
 }
 
@@ -458,6 +462,7 @@ impl UpdateUi {
         std::thread::spawn(move || {
             let set = |p: Progress| *job.lock().unwrap() = Job::Running(p);
             let mut lines = Vec::new();
+            let mut reload = false;
             let mut restart = false;
             let result = (|| -> Result<()> {
                 let plan = if game { wait_plan(&status, &set, |s| &mut s.game, "game files")? } else { None };
@@ -467,20 +472,20 @@ impl UpdateUi {
                     let version = plan.server.version.clone();
                     crate::patch::apply(&root, &plan, 4, &|f, b| {
                         set(Progress {
-                            label: "Updating game files".into(),
+                            label: super::i18n::tr("Updating game files").into(),
                             done: b,
                             total: total_bytes,
-                            detail: format!(
-                                "{} / {} files, {:.1} of {:.1} MB",
-                                thousands(f as u64),
-                                thousands(total_files as u64),
+                            detail: super::i18n::updater_files_progress(
+                                &thousands(f as u64),
+                                &thousands(total_files as u64),
                                 b as f64 / 1e6,
-                                total_bytes as f64 / 1e6
+                                total_bytes as f64 / 1e6,
                             ),
                         });
                     })?;
                     status.lock().unwrap().game = Game::Current;
-                    lines.push(format!("Game files updated to {version} ({total_files} files)."));
+                    reload = true;
+                    lines.push(super::i18n::updater_game_updated(&version, total_files));
                 }
                 let plan = if viewer {
                     wait_plan(&status, &set, |s| s.viewer.get_or_insert(Game::Current), "PlayOnline Viewer files")?
@@ -493,35 +498,34 @@ impl UpdateUi {
                     let version = plan.server.version.clone();
                     crate::patch::apply(&crate::config::viewer_dir(), &plan, 4, &|f, b| {
                         set(Progress {
-                            label: "Updating PlayOnline Viewer".into(),
+                            label: super::i18n::tr("Updating PlayOnline Viewer").into(),
                             done: b,
                             total: total_bytes,
-                            detail: format!(
-                                "{} / {} files, {:.1} of {:.1} MB",
-                                thousands(f as u64),
-                                thousands(total_files as u64),
+                            detail: super::i18n::updater_files_progress(
+                                &thousands(f as u64),
+                                &thousands(total_files as u64),
                                 b as f64 / 1e6,
-                                total_bytes as f64 / 1e6
+                                total_bytes as f64 / 1e6,
                             ),
                         });
                     })?;
                     status.lock().unwrap().viewer = Some(Game::Current);
-                    lines.push(format!("PlayOnline Viewer updated to {version} ({total_files} files)."));
+                    lines.push(super::i18n::updater_viewer_updated(&version, total_files));
                 }
                 if let Some(r) = release {
                     let dest = exe().context("no executable path")?.with_extension("new");
                     download(&r.url, &dest, &|d, t| {
                         set(Progress {
-                            label: format!("Downloading vana-client {}", r.tag),
+                            label: super::i18n::updater_downloading_client(&r.tag),
                             done: d,
                             total: t.max(r.size),
-                            detail: format!("{:.1} of {:.1} MB", d as f64 / 1e6, t.max(r.size) as f64 / 1e6),
+                            detail: super::i18n::updater_mb_progress(d as f64 / 1e6, t.max(r.size) as f64 / 1e6),
                         })
                     })?;
                     verify(&r, &dest)?;
                     replace_self(&dest)?;
                     status.lock().unwrap().client = Client::Current;
-                    lines.push(format!("vana-client {} is installed; restart to use it.", r.tag));
+                    lines.push(super::i18n::updater_client_installed(&r.tag));
                     restart = true;
                     // The notes since this version, for the restarted client to show (none if GitHub won't say).
                     let from = env!("CARGO_PKG_VERSION");
@@ -540,7 +544,7 @@ impl UpdateUi {
                 Ok(())
             })();
             *job.lock().unwrap() = match result {
-                Ok(()) => Job::Done(lines, restart),
+                Ok(()) => Job::Done { lines, reload, restart },
                 Err(e) => Job::Failed(format!("{e:#}")),
             };
         });
@@ -551,7 +555,7 @@ impl UpdateUi {
         let mut out = Out::default();
         let finished = self.job.as_ref().map(|j| match &*j.lock().unwrap() {
             Job::Running(_) => None,
-            Job::Done(_, r) => Some(*r),
+            Job::Done { restart, .. } => Some(*restart),
             Job::Failed(_) => Some(false),
         });
         match finished {
@@ -616,10 +620,10 @@ impl UpdateUi {
     pub fn poll(&mut self) -> Out {
         let mut out = Out::default();
         if !self.reloaded
-            && let Some(Job::Done(lines, _)) = self.job.as_ref().map(|j| j.lock().unwrap()).as_deref()
+            && let Some(Job::Done { reload, .. }) = self.job.as_ref().map(|j| j.lock().unwrap()).as_deref()
         {
             self.reloaded = true;
-            out.reload = lines.iter().any(|l| l.starts_with("Game files"));
+            out.reload = *reload;
             self.cursor = UPDATE;
         }
         out
@@ -666,13 +670,14 @@ impl UpdateUi {
     }
 
     pub fn help(&self) -> String {
-        match self.cursor {
-            0 => "The game's data files, from the PlayOnline patch server.".into(),
-            1 => "The PlayOnline Viewer's files, which a PlayOnline log-in needs current (kept, never run).".into(),
-            2 => "vana-client itself, from its latest release.".into(),
-            UPDATE => "Download and install what is checked.".into(),
-            _ => "Close this window.".into(),
-        }
+        super::i18n::tr(match self.cursor {
+            0 => "The game's data files, from the PlayOnline patch server.",
+            1 => "The PlayOnline Viewer's files, which a PlayOnline log-in needs current (kept, never run).",
+            2 => "vana-client itself, from its latest release.",
+            UPDATE => "Download and install what is checked.",
+            _ => "Close this window.",
+        })
+        .into()
     }
 
     /// The window as both UIs draw it (UI pixels); the mouse stays on these rects (`pointer`).
@@ -692,28 +697,42 @@ impl UpdateUi {
         };
         let buttons = |v: &mut View, labels: &[&'static str], cursor: usize| {
             for (i, &label) in labels.iter().enumerate() {
-                v.buttons.push((Self::button_rect(x, y, h, i), label, cursor == UPDATE + i));
+                v.buttons.push((Self::button_rect(x, y, h, i), super::i18n::tr_static(label), cursor == UPDATE + i));
             }
         };
         let job = self.job.as_ref().map(|j| match &*j.lock().unwrap() {
             Job::Running(p) => Job::Running(p.clone()),
-            Job::Done(l, r) => Job::Done(l.clone(), *r),
+            Job::Done { lines, reload, restart } => {
+                Job::Done { lines: lines.clone(), reload: *reload, restart: *restart }
+            }
             Job::Failed(e) => Job::Failed(e.clone()),
         });
         match job {
             Some(Job::Running(p)) => {
-                text(&mut v, [x + 20.0, y + 48.0], if p.label.is_empty() { "Starting..." } else { &p.label }, true, 1);
+                text(
+                    &mut v,
+                    [x + 20.0, y + 48.0],
+                    if p.label.is_empty() { super::i18n::tr("Starting...") } else { &p.label },
+                    true,
+                    1,
+                );
                 let f = if p.total > 0 { (p.done as f32 / p.total as f32).clamp(0.0, 1.0) } else { 0.0 };
                 v.gauge = Some(([x + 20.0, y + 80.0, w - 40.0, 16.0], f));
                 text(&mut v, [x + 20.0, y + 104.0], &p.detail, false, 1);
-                text(&mut v, [x + 20.0, y + h - 32.0], "Please wait; you can keep this window open.", false, 1);
+                text(
+                    &mut v,
+                    [x + 20.0, y + h - 32.0],
+                    super::i18n::tr("Please wait; you can keep this window open."),
+                    false,
+                    1,
+                );
             }
-            Some(Job::Done(lines, restart)) => {
+            Some(Job::Done { lines, restart, .. }) => {
                 for (i, l) in lines.iter().enumerate() {
                     text(&mut v, [x + 20.0, y + 48.0 + 34.0 * i as f32], l, true, 2);
                 }
                 if lines.is_empty() {
-                    text(&mut v, [x + 20.0, y + 48.0], "Nothing was updated.", true, 1);
+                    text(&mut v, [x + 20.0, y + 48.0], super::i18n::tr("Nothing was updated."), true, 1);
                 }
                 if restart {
                     buttons(&mut v, &["Restart", "Later"], self.cursor)
@@ -722,29 +741,33 @@ impl UpdateUi {
                 }
             }
             Some(Job::Failed(e)) => {
-                text(&mut v, [x + 20.0, y + 48.0], "The update did not finish:", true, 1);
+                text(&mut v, [x + 20.0, y + 48.0], super::i18n::tr("The update did not finish:"), true, 1);
                 text(&mut v, [x + 20.0, y + 68.0], &e, false, 4);
                 buttons(&mut v, &["OK"], UPDATE);
             }
             None => {
                 let s = self.status.lock().unwrap();
                 let rows: [(&str, String, bool); ROWS] = [
-                    ("Game files", files_line(&s.game), s.game.offered()),
+                    (super::i18n::tr("Game files"), files_line(&s.game), s.game.offered()),
                     (
                         "PlayOnline Viewer",
-                        s.viewer.as_ref().map_or_else(|| "Only for PlayOnline log-ins".into(), files_line),
+                        s.viewer
+                            .as_ref()
+                            .map_or_else(|| super::i18n::tr("Only for PlayOnline log-ins").into(), files_line),
                         offered(&s, 1),
                     ),
                     (
                         "vana-client",
                         match &s.client {
-                            Client::Available(r) => {
-                                format!("{} to {} ({:.1} MB)", env!("CARGO_PKG_VERSION"), r.tag, r.size as f64 / 1e6)
-                            }
-                            Client::Checking => "Checking...".into(),
-                            Client::Current => format!("Up to date ({})", env!("CARGO_PKG_VERSION")),
-                            Client::Unsigned(tag) => format!("{tag} is not signed; not offered"),
-                            Client::Unavailable(_) => format!("No newer release ({})", env!("CARGO_PKG_VERSION")),
+                            Client::Available(r) => super::i18n::updater_client_available(
+                                env!("CARGO_PKG_VERSION"),
+                                &r.tag,
+                                r.size as f64 / 1e6,
+                            ),
+                            Client::Checking => super::i18n::tr("Checking...").into(),
+                            Client::Current => super::i18n::updater_up_to_date(env!("CARGO_PKG_VERSION")),
+                            Client::Unsigned(tag) => super::i18n::updater_unsigned(tag),
+                            Client::Unavailable(_) => super::i18n::updater_no_release(env!("CARGO_PKG_VERSION")),
                         },
                         matches!(s.client, Client::Available(_)),
                     ),
@@ -756,7 +779,7 @@ impl UpdateUi {
                     // The config pages' On / Off button as the checkbox.
                     v.toggles.push((
                         [r[0], r[1] + 6.0, 40.0, 16.0],
-                        if self.pick[i] && *avail { "On" } else { "Off" },
+                        super::i18n::tr_static(if self.pick[i] && *avail { "On" } else { "Off" }),
                         *avail,
                         self.cursor == i,
                     ));
@@ -777,7 +800,7 @@ impl UpdateUi {
         gu.rect(x + 2.0, y + 2.0, w - 4.0, h - 4.0, [0.0, 0.0, 0.0, 0.55]);
         gu.frame(x, y, w, h);
         gu.cell_stretch("menu    windowps", 465, 1, x, y + 4.0, w, 16.0, 0x8080_8080);
-        gu.text("Update", x + 8.0, y + 4.0, 0, white);
+        gu.text(super::i18n::tr("Update"), x + 8.0, y + 4.0, 0, white);
         for t in &v.texts {
             for (k, part) in gu.wrap(&t.text, t.wrap).iter().enumerate().take(t.max) {
                 gu.text(part, t.at[0], t.at[1] + 16.0 * k as f32, 0, if t.white { white } else { grey });
@@ -819,16 +842,15 @@ fn offered(s: &Status, row: usize) -> bool {
 /// A files row's state.
 fn files_line(g: &Game) -> String {
     match g {
-        Game::Available(p) => format!(
-            "{} files, {} MB ({})",
-            thousands(p.todo.len() as u64),
-            thousands((p.todo.iter().map(|t| t.2).sum::<u64>() as f64 / 1e6).round() as u64),
-            p.server.version
+        Game::Available(p) => super::i18n::updater_files_avail(
+            &thousands(p.todo.len() as u64),
+            &thousands((p.todo.iter().map(|t| t.2).sum::<u64>() as f64 / 1e6).round() as u64),
+            &p.server.version,
         ),
-        Game::Behind(v) => format!("Out of date ({v}), checking files..."),
-        Game::Checking => "Checking...".into(),
-        Game::Current => "Up to date".into(),
-        Game::Failed(_) => "Could not check".into(),
+        Game::Behind(v) => super::i18n::updater_behind(v),
+        Game::Checking => super::i18n::tr("Checking...").into(),
+        Game::Current => super::i18n::tr("Up to date").into(),
+        Game::Failed(_) => super::i18n::tr("Could not check").into(),
     }
 }
 
@@ -848,7 +870,7 @@ fn wait_plan(
             Game::Behind(v) => {
                 *g = Game::Behind(v);
                 drop(s);
-                set(Progress { label: format!("Checking {what}"), done: 0, total: 0, detail: String::new() });
+                set(Progress { label: super::i18n::updater_checking(what), done: 0, total: 0, detail: String::new() });
                 std::thread::sleep(std::time::Duration::from_millis(100));
             }
             Game::Failed(e) => {

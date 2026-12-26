@@ -38,8 +38,9 @@ impl LoginCatalogue {
     }
 
     pub fn help(&self) -> &'static str {
-        "Paste the GitHub repo with catalogue/mods.json and catalogue/dats.json. Save or Enter stores it; Clear \
-         removes the saved repo for this server."
+        super::i18n::tr_static(
+            "Paste the GitHub repo with catalogue/mods.json and catalogue/dats.json. Save or Enter stores it; Clear removes the saved repo for this server.",
+        )
     }
 
     fn type_in(&mut self, t: &str) {
@@ -67,22 +68,26 @@ fn layout(lu: &GameUi, size: [u32; 2], text: &str, f: f32) -> Lay {
         lines.push(([16.0 * f, *y, cw, LINE * f], text, colour, centre));
         *y += LINE * f;
     };
-    push(&mut lines, &mut y, TITLE.into(), YELLOW, true);
+    push(&mut lines, &mut y, super::i18n::tr(TITLE).into(), YELLOW, true);
     y += 4.0 * f;
-    for l in lu.wrap("The mods and DAT packs offered for this server are listed in that repository.", cw / f) {
+    for l in lu
+        .wrap(super::i18n::tr("The mods and DAT packs offered for this server are listed in that repository."), cw / f)
+    {
         push(&mut lines, &mut y, l, WHITE, false);
     }
     y += 8.0 * f;
-    let lw = lu.text_width(LABEL) + 4.0;
-    lines.push(([16.0 * f, y + 1.0 * f, lw * f, LINE * f], LABEL.into(), WHITE, false));
+    let label = super::i18n::tr(LABEL);
+    let lw = lu.text_width(label) + 4.0;
+    lines.push(([16.0 * f, y + 1.0 * f, lw * f, LINE * f], label.into(), WHITE, false));
     let field = [(20.0 + lw) * f, y, cw - (4.0 + lw) * f, 18.0 * f];
     y += 22.0 * f;
     if text.is_empty() {
-        push(&mut lines, &mut y, HINT.into(), GREY, false);
+        push(&mut lines, &mut y, super::i18n::tr(HINT).into(), GREY, false);
     }
     y += 8.0 * f;
     const NAMES: [&str; 3] = ["Save", "Clear", "Cancel"];
-    let widths: Vec<f32> = NAMES.iter().map(|n| ((lu.label_width(n) + 14.0).max(88.0) * f).round()).collect();
+    let widths: Vec<f32> =
+        NAMES.iter().map(|n| ((lu.label_width(super::i18n::tr(n)) + 14.0).max(88.0) * f).round()).collect();
     let mut x = (ww - widths.iter().sum::<f32>() - 24.0 * f) / 2.0;
     let buttons: Vec<_> = widths
         .iter()
@@ -166,7 +171,7 @@ pub fn window(
         sounds.push(crate::audio::Ui::Cursor);
     }
     let lay = layout(lu, size, &st.text, f);
-    let names: [&str; 3] = ["Save", "Clear", "Cancel"];
+    let names: [&'static str; 3] = ["Save", "Clear", "Cancel"].map(super::i18n::tr_static);
     if let Some(out) = modern {
         *out = Some(View {
             frame: lay.frame,
@@ -189,7 +194,7 @@ pub fn window(
     let r = lay.fields[0];
     let on = st.focus == 0;
     lu.rect(r[0], r[1], r[2], r[3], if on { [0.16, 0.2, 0.45, 0.6] } else { [0.0, 0.0, 0.0, 0.35] });
-    let shown = if st.text.is_empty() && !on { HINT } else { &st.text };
+    let shown = if st.text.is_empty() && !on { super::i18n::tr(HINT) } else { &st.text };
     lu.text(shown, r[0] + 4.0, r[1] + 1.0, 0, if st.text.is_empty() && !on { GREY } else { WHITE });
     if on && lu.blink() {
         lu.rect(r[0] + 4.0 + lu.text_width(shown), r[1] + 2.0, 2.0, 14.0, [1.0, 1.0, 1.0, 0.9]);

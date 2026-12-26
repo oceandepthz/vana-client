@@ -100,7 +100,7 @@ pub(super) fn name(id: &str) -> String {
 
 /// What a built-in element is, for its outline and its hover.
 fn about(id: &str) -> Option<&'static str> {
-    Some(match id {
+    Some(super::super::i18n::tr_static(match id {
         "chat" => "The chat log, and the line you type in.",
         "titlewin" => "The name of the menu or window open now.",
         "helpwind" => "What the menu row or the window under the cursor does.",
@@ -134,7 +134,7 @@ fn about(id: &str) -> Option<&'static str> {
         "timers_debuffs" => "The effects you put on others, with their time left.",
         "skillchains" => "The skillchain open now, and what can close it.",
         _ => return None,
-    })
+    }))
 }
 
 /// What element `id` is: a built-in's line, else its mod's description (`abouts`: mod id, description).
@@ -189,7 +189,9 @@ fn mode_font(m: &Modern) -> FontId {
 /// The mode buttons' widths, laid out from the left.
 fn mode_widths(ui: &Ui, m: &Modern) -> [f32; 4] {
     let font = mode_font(m);
-    MODE_BUTTONS.map(|(l, _)| ui.painter().layout_no_wrap(l.to_string(), font.clone(), Color32::WHITE).size().x + 14.0)
+    MODE_BUTTONS.map(|(l, _)| {
+        ui.painter().layout_no_wrap(super::super::i18n::tr(l).to_string(), font.clone(), Color32::WHITE).size().x + 14.0
+    })
 }
 
 /// The mode buttons' whole width.
@@ -209,6 +211,8 @@ fn mode_buttons(ui: &Ui, m: &Modern, id: &str, min: Pos2, cfg: &mut ModernModes)
         x += w + 3.0;
         let resp = ui.interact(r, Id::unique(("modern edit mode", id, k)), Sense::click());
         let (label, tip) = MODE_BUTTONS[k];
+        let label = super::super::i18n::tr(label);
+        let tip = super::super::i18n::tr(tip);
         let st = if k < 3 {
             let on = !cfg.hidden[k].iter().any(|p| p == id);
             kit::Btn { lit: on && !pinned, cursor: false, off: pinned }
@@ -375,7 +379,12 @@ fn closed(p: &mut Panels, shut: &[(String, String, f32)], abouts: &[(String, Str
             continue;
         }
         let size = m.edit.borrow().seen.get(id).copied().unwrap_or(size);
-        let title = Title { icon: None, text: &label, note: Some("not open"), name: false };
+        let title = Title {
+            icon: None,
+            text: super::super::i18n::tr(&label),
+            note: Some(super::super::i18n::tr("not open")),
+            name: false,
+        };
         let show = Show {
             title: Some(title),
             size: vec2(size.x, 0.0),
@@ -465,18 +474,15 @@ fn toolbar(
     let mut act = None;
     let mut field = Rect::NOTHING;
     let mut modes_changed = false;
-    let note = format!("mode now: {}", MODES[mode as usize].1);
-    let title = Title { icon: None, text: "Edit Layout", note: Some(&note), name: false };
+    let note = super::super::i18n::edit_mode_now(MODES[mode as usize].1);
+    let title = Title { icon: None, text: super::super::i18n::tr("Edit Layout"), note: Some(&note), name: false };
     p.panel_at(EDITOR, Some(title), width, at, |ui| {
         // A drag on its text moves the window, never selects the text.
         ui.style_mut().interaction.selectable_labels = false;
         ui.label(
-            egui::RichText::new(
-                "Drag a window to move it. Drop its edge by another window's edge to join them; joined windows move \
-                 as one. Drop it on another window's title to add it as a tab. Alt+drag moves a group; right click \
-                 parts a window, or takes a tab out. The buttons by a window's name pick the modes it shows in; a \
-                 pinned one shows in all of them. Show narrows the screen to what one mode shows.",
-            )
+            egui::RichText::new(super::super::i18n::tr(
+                "Drag a window to move it. Drop its edge by another window's edge to join them; joined windows move as one. Drop it on another window's title to add it as a tab. Alt+drag moves a group; right click parts a window, or takes a tab out. The buttons by a window's name pick the modes it shows in; a pinned one shows in all of them. Show narrows the screen to what one mode shows.",
+            ))
             .size(m.theme.small)
             .color(m.theme.color("muted")),
         );
@@ -484,8 +490,12 @@ fn toolbar(
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
             let font = FontId::proportional(m.theme.small);
-            ui.label(egui::RichText::new("Show").size(m.theme.small).color(m.theme.color("gold")));
-            let now = ONLY.iter().find(|o| o.0 == only).map_or("", |o| o.1);
+            ui.label(
+                egui::RichText::new(super::super::i18n::tr("Show"))
+                    .size(m.theme.small)
+                    .color(m.theme.color("gold")),
+            );
+            let now = ONLY.iter().find(|o| o.0 == only).map_or("", |o| super::super::i18n::tr(o.1));
             field = kit::field(ui, m, now, None, 150.0, font.clone(), None);
             kit::combo_arrow(
                 ui.painter(),
@@ -496,14 +506,23 @@ fn toolbar(
             if ui.interact(field, Id::unique("modern edit only"), Sense::click()).clicked() {
                 act = Some(6);
             }
-            m.tip(ui, field, "Show", "Only the windows shown in one mode, or all of them.");
+            m.tip(
+                ui,
+                field,
+                super::super::i18n::tr("Show"),
+                super::super::i18n::tr("Only the windows shown in one mode, or all of them."),
+            );
             let buttons = [
-                (0, if grid { "Grid: On" } else { "Grid: Off" }, grid),
-                (1, if hide { "Closed Windows: Hidden" } else { "Closed Windows: Shown" }, !hide),
-                (4, if cfg.fades { "Mode Fades: On" } else { "Mode Fades: Off" }, cfg.fades),
-                (2, "Reset Layout", false),
-                (5, "Reset Modes", false),
-                (3, "Done", true),
+                (0, super::super::i18n::tr(if grid { "Grid: On" } else { "Grid: Off" }), grid),
+                (
+                    1,
+                    super::super::i18n::tr(if hide { "Closed Windows: Hidden" } else { "Closed Windows: Shown" }),
+                    !hide,
+                ),
+                (4, super::super::i18n::tr(if cfg.fades { "Mode Fades: On" } else { "Mode Fades: Off" }), cfg.fades),
+                (2, super::super::i18n::tr("Reset Layout"), false),
+                (5, super::super::i18n::tr("Reset Modes"), false),
+                (3, super::super::i18n::tr("Done"), true),
             ];
             for (k, label, lit) in buttons {
                 let wdt = super::tabs::width(ui, label, &font, 90.0) + 12.0;
@@ -519,7 +538,11 @@ fn toolbar(
             return;
         }
         ui.add_space(8.0);
-        ui.label(egui::RichText::new("Not on the screen now:").size(m.theme.small).color(m.theme.color("gold")));
+        ui.label(
+            egui::RichText::new(super::super::i18n::tr("Not on the screen now:"))
+                .size(m.theme.small)
+                .color(m.theme.color("gold")),
+        );
         ui.add_space(2.0);
         let font = FontId::proportional(m.theme.small);
         let bw = modes_width(ui, m);
@@ -570,7 +593,7 @@ fn only_list(p: &Panels, field: Rect) {
     if !m.edit.borrow().only_open || field == Rect::NOTHING {
         return;
     }
-    let items: Vec<String> = ONLY.iter().map(|o| o.1.to_string()).collect();
+    let items: Vec<String> = ONLY.iter().map(|o| super::super::i18n::tr(o.1).to_string()).collect();
     let at = ONLY.iter().position(|o| o.0 == m.edit.borrow().only).unwrap_or(0);
     let id = Id::unique("modern edit only list");
     let out = kit::combo_list(p.ctx, m, id, field, &items, at, false, FontId::proportional(m.theme.small));
@@ -817,12 +840,18 @@ fn overlay(
     if let Some(b) = merging {
         links.rect_filled(b, 6.0, accent.gamma_multiply(0.25));
         links.rect_stroke(b, 6.0, Stroke::new(2.0, accent), StrokeKind::Outside);
-        links.text(b.center(), Align2::CENTER_CENTER, "add as a tab", font.clone(), text);
+        links.text(b.center(), Align2::CENTER_CENTER, super::super::i18n::tr("add as a tab"), font.clone(), text);
     }
     if let Some((a, t)) = preview {
         links.rect_stroke(a, 6.0, Stroke::new(2.0, accent), StrokeKind::Outside);
         links.rect_stroke(t, 6.0, Stroke::new(2.0, accent.gamma_multiply(0.6)), StrokeKind::Outside);
-        links.text(a.center_top() - vec2(0.0, 6.0), Align2::CENTER_BOTTOM, "join", font.clone(), accent);
+        links.text(
+            a.center_top() - vec2(0.0, 6.0),
+            Align2::CENTER_BOTTOM,
+            super::super::i18n::tr("join"),
+            font.clone(),
+            accent,
+        );
     }
     for (id, pl) in moves {
         p.layout.insert(id, pl);
@@ -842,7 +871,7 @@ fn overlay(
                 let (rr, resp) = ui.allocate_exact_size(r.size(), Sense::hover());
                 let edge = if resp.hovered() { accent } else { accent.gamma_multiply(0.35) };
                 ui.painter().rect_stroke(rr.expand(2.0), 4.0, Stroke::new(1.0, edge), StrokeKind::Inside);
-                let label = format!("{} (placed by its mod)", label_of(mods, &id));
+                let label = super::super::i18n::edit_placed_by_mod(&label_of(mods, &id));
                 let chip = label_chip(ui, m, rr.expand(2.0), &label, edge);
                 if resp.hovered()
                     && let Some(t) = describe(&id, abouts)

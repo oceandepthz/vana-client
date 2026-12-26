@@ -48,7 +48,7 @@ pub fn events(w: &mut World, events: &[egui::Event]) -> bool {
         let p = &mut w.padcfg;
         let sound = match key {
             egui::Key::Escape if p.listening.is_some() => {
-                (p.listening, p.note) = (None, "Left as it was.".into());
+                (p.listening, p.note) = (None, super::super::i18n::tr("Left as it was.").into());
                 Se::Cancel
             }
             egui::Key::Escape => {
@@ -129,7 +129,8 @@ fn note(ui: &mut Ui, m: &super::Modern, s: &str, colour: &str) {
 fn list(ui: &mut Ui, m: &super::Modern, p: &PadCfg, click: &mut Option<Click>) {
     ui.vertical(|ui| {
         ui.set_width(LIST_W);
-        if let Some(k) = kit::tab_strip(ui, m, "controller tabs", &TABS, p.tab.min(1), true) {
+        let tabs = TABS.map(super::super::i18n::tr);
+        if let Some(k) = kit::tab_strip(ui, m, "controller tabs", &tabs, p.tab.min(1), true) {
             *click = Some(Click::Tab(k));
         }
         let maps = p.maps();
@@ -139,7 +140,7 @@ fn list(ui: &mut Ui, m: &super::Modern, p: &PadCfg, click: &mut Option<Click>) {
             let mut group = "";
             for (i, (g, r)) in padcfg::rows().enumerate() {
                 if g != group {
-                    heading(ui, m, g, group.is_empty());
+                    heading(ui, m, super::super::i18n::tr(g), group.is_empty());
                     group = g;
                 }
                 let (rect, resp) = ui.allocate_exact_size(vec2(LIST_W - 12.0, ROW_H), Sense::click());
@@ -151,7 +152,7 @@ fn list(ui: &mut Ui, m: &super::Modern, p: &PadCfg, click: &mut Option<Click>) {
                 };
                 super::rows::face(ui.painter(), m, rect, face, Color32::WHITE);
                 let ink = if on { m.theme.color("gold") } else { m.theme.color("text") };
-                let label = kit::elide(ui, r.label, &font, LIST_W * 0.55);
+                let label = kit::elide(ui, super::super::i18n::tr(r.label), &font, LIST_W * 0.55);
                 ui.painter().text(
                     pos2(rect.min.x + 10.0, rect.center().y),
                     Align2::LEFT_CENTER,
@@ -161,11 +162,11 @@ fn list(ui: &mut Ui, m: &super::Modern, p: &PadCfg, click: &mut Option<Click>) {
                 );
                 let (value, c) = match (on, p.listening) {
                     (true, Some(_)) if matches!(r.kind, Kind::Dir(..)) && p.tab == 0 => {
-                        ("Press a button or push a stick…".to_string(), "gold")
+                        (super::super::i18n::tr("Press a button or push a stick…").to_string(), "gold")
                     }
-                    (true, Some(_)) => ("Press a button…".to_string(), "gold"),
-                    _ if map[r.pos] == -1 => (padcfg::name_of(-1, p.di), "muted"),
-                    _ => (padcfg::name_of(map[r.pos], p.di), "text"),
+                    (true, Some(_)) => (super::super::i18n::tr("Press a button…").to_string(), "gold"),
+                    _ if map[r.pos] == -1 => (super::super::i18n::pad_input_name(-1, p.di), "muted"),
+                    _ => (super::super::i18n::pad_input_name(map[r.pos], p.di), "text"),
                 };
                 ui.painter().text(
                     pos2(rect.max.x - 10.0, rect.center().y),
@@ -185,9 +186,9 @@ fn list(ui: &mut Ui, m: &super::Modern, p: &PadCfg, click: &mut Option<Click>) {
         });
         ui.add_space(4.0);
         let line = match p.listening {
-            Some(t) => format!("Waiting for the controller ({:.0} s). Escape leaves it as it was.", t.ceil()),
+            Some(t) => super::super::i18n::pad_waiting_sec(t.ceil()),
             None if !p.note.is_empty() => p.note.clone(),
-            None => "Enter or a click assigns; Delete unassigns; Tab turns the page.".into(),
+            None => super::super::i18n::tr("Enter or a click assigns; Delete unassigns; Tab turns the page.").into(),
         };
         note(ui, m, &line, if p.listening.is_some() { "gold" } else { "muted" });
     });
@@ -198,30 +199,41 @@ fn side(ui: &mut Ui, m: &super::Modern, p: &PadCfg, click: &mut Option<Click>) {
     ui.vertical(|ui| {
         ui.set_width(SIDE_W);
         if let Some((g, r)) = padcfg::row(p.row) {
-            let title = if matches!(r.kind, Kind::Dir(..)) { format!("{g}: {}", r.label) } else { r.label.to_string() };
+            let title = if matches!(r.kind, Kind::Dir(..)) {
+                format!("{}: {}", super::super::i18n::tr(g), super::super::i18n::tr(r.label))
+            } else {
+                super::super::i18n::tr(r.label).to_string()
+            };
             heading(ui, m, &title, true);
-            ui.label(egui::RichText::new(r.help).size(m.theme.small).color(m.theme.color("text")));
+            ui.label(
+                egui::RichText::new(super::super::i18n::tr(r.help)).size(m.theme.small).color(m.theme.color("text")),
+            );
             if p.tab == 1 {
-                note(ui, m, "Used while the Button Combination button is held. Buttons only.", "muted");
+                note(
+                    ui,
+                    m,
+                    super::super::i18n::tr("Used while the Button Combination button is held. Buttons only."),
+                    "muted",
+                );
             }
             ui.add_space(4.0);
             ui.horizontal(|ui| {
                 let b = Btn { lit: p.listening.is_some(), ..Default::default() };
-                if kit::clicked(&kit::button(ui, m, "Assign", 90.0, b), b) {
+                if kit::clicked(&kit::button(ui, m, super::super::i18n::tr("Assign"), 90.0, b), b) {
                     *click = Some(Click::Assign);
                 }
                 let b = Btn::default();
-                if kit::clicked(&kit::button(ui, m, "Unassign", 90.0, b), b) {
+                if kit::clicked(&kit::button(ui, m, super::super::i18n::tr("Unassign"), 90.0, b), b) {
                     *click = Some(Click::Clear);
                 }
             });
         }
         let set = p.set.clone().unwrap_or_else(|| super::super::gamepad::settings(&Default::default(), None));
-        heading(ui, m, "Controller", false);
+        heading(ui, m, super::super::i18n::tr("Controller"), false);
         let shown = match p.devices.iter().find(|d| d.0.eq_ignore_ascii_case(&set.padguid)) {
             Some(d) => d.1.clone(),
-            None if set.padguid.is_empty() => "Not chosen (the first controller)".to_string(),
-            None => "The chosen controller (not connected)".to_string(),
+            None if set.padguid.is_empty() => super::super::i18n::tr("Not chosen (the first controller)").to_string(),
+            None => super::super::i18n::tr("The chosen controller (not connected)").to_string(),
         };
         egui::ComboBox::from_id_salt("controller device").selected_text(shown).width(SIDE_W - 20.0).show_ui(ui, |ui| {
             for (guid, name) in &p.devices {
@@ -231,74 +243,95 @@ fn side(ui: &mut Ui, m: &super::Modern, p: &PadCfg, click: &mut Option<Click>) {
             }
         });
         if p.devices.is_empty() {
-            note(ui, m, "No game controller connected.", "muted");
+            note(ui, m, super::super::i18n::tr("No game controller connected."), "muted");
         }
-        let onoff = ["Off".to_string(), "On".to_string()];
+        let onoff = [super::super::i18n::tr("Off").to_string(), super::super::i18n::tr("On").to_string()];
         for (k, label) in ["Use XInput", "Use sliders", "Use hat switch"].into_iter().enumerate() {
-            ui.label(egui::RichText::new(label).size(m.theme.small).color(m.theme.color("text")));
+            ui.label(
+                egui::RichText::new(super::super::i18n::tr(label)).size(m.theme.small).color(m.theme.color("text")),
+            );
             let at = [set.xinput, set.sliders, set.hat][k];
             if let Some(v) = kit::choice(ui, m, &onoff, at as usize, 0) {
                 *click = Some(Click::Flag(k, v == 1));
             }
             // Retail keeps the XInput DLL's pad (+0xc9a) once it loaded, until the game starts again.
             if k == 0 && !set.xinput {
-                note(ui, m, "Turning XInput off takes effect at the next start.", "muted");
+                note(ui, m, super::super::i18n::tr("Turning XInput off takes effect at the next start."), "muted");
             }
         }
-        heading(ui, m, "Gamepad Options", false);
-        ui.label(egui::RichText::new("Enable Gamepad").size(m.theme.small).color(m.theme.color("text")));
+        heading(ui, m, super::super::i18n::tr("Gamepad Options"), false);
+        ui.label(
+            egui::RichText::new(super::super::i18n::tr("Enable Gamepad"))
+                .size(m.theme.small)
+                .color(m.theme.color("text")),
+        );
         if let Some(k) = kit::choice(ui, m, &onoff, set.on as usize, 0) {
             *click = Some(Click::Options(k == 1, set.background, p.dead));
         }
         ui.label(
-            egui::RichText::new("Enable gamepad when game is inactive")
+            egui::RichText::new(super::super::i18n::tr("Enable gamepad when game is inactive"))
                 .size(m.theme.small)
                 .color(m.theme.color("text")),
         );
         if let Some(k) = kit::choice(ui, m, &onoff, set.background as usize, 0) {
             *click = Some(Click::Options(set.on, k == 1, p.dead));
         }
-        ui.label(egui::RichText::new("Enable Force Feedback").size(m.theme.small).color(m.theme.color("text")));
+        ui.label(
+            egui::RichText::new(super::super::i18n::tr("Enable Force Feedback"))
+                .size(m.theme.small)
+                .color(m.theme.color("text")),
+        );
         if let Some(k) = kit::choice(ui, m, &onoff, set.rumble as usize, 0) {
             *click = Some(Click::Rumble(k == 1));
         }
         let at = (p.dead / 5).min(12) as usize;
         let shown = format!("{}%", p.dead);
-        if let (Some(k), _) = kit::slider_setting(ui, m, "Stick Dead Zone (Vana Client)", false, false, 13, at, &shown)
-        {
+        if let (Some(k), _) = kit::slider_setting(
+            ui,
+            m,
+            super::super::i18n::tr("Stick Dead Zone (Vana Client)"),
+            false,
+            false,
+            13,
+            at,
+            &shown,
+        ) {
             *click = Some(Click::Options(set.on, set.background, k as u32 * 5));
         }
-        heading(ui, m, "Settings in Use", false);
+        heading(ui, m, super::super::i18n::tr("Settings in Use"), false);
         let (from, colour) = match set.source {
-            Source::Config => ("Saved by Vana Client in config.json.".to_string(), "text"),
+            Source::Config => (super::super::i18n::tr("Saved by Vana Client in config.json.").to_string(), "text"),
             Source::Retail => (
-                format!(
-                    "The retail Gamepad Config tool's, read from {}.",
-                    p.retail.as_deref().unwrap_or("the registry")
+                super::super::i18n::pad_from_retail(
+                    p.retail.as_deref().unwrap_or(super::super::i18n::tr("the registry")),
                 ),
                 "gold",
             ),
-            Source::Default if set.padsin == super::super::gamepad::DINPUT_PADSIN => {
-                ("The tool's Pattern A, for a DirectInput controller (no saved settings).".to_string(), "muted")
-            }
-            Source::Default => ("The XInput setup (no saved settings).".to_string(), "muted"),
+            Source::Default if set.padsin == super::super::gamepad::DINPUT_PADSIN => (
+                super::super::i18n::tr("The tool's Pattern A, for a DirectInput controller (no saved settings).")
+                    .to_string(),
+                "muted",
+            ),
+            Source::Default => (super::super::i18n::tr("The XInput setup (no saved settings).").to_string(), "muted"),
         };
         note(ui, m, &from, colour);
         if set.saved && p.retail.is_some() {
-            note(ui, m, "Retail settings were found too; Use Retail Settings switches to them.", "muted");
+            note(
+                ui,
+                m,
+                super::super::i18n::tr("Retail settings were found too; Use Retail Settings switches to them."),
+                "muted",
+            );
         }
         let pads = if p.pads.is_empty() {
-            "No controller connected.".to_string()
+            super::super::i18n::tr("No controller connected.").to_string()
         } else {
-            format!(
-                "Playing: {}{}",
-                p.pads[0],
-                if p.pads.len() > 1 { format!(" (+{} more)", p.pads.len() - 1) } else { String::new() }
-            )
+            super::super::i18n::pad_playing(&p.pads[0], p.pads.len() - 1)
         };
         note(ui, m, &pads, "muted");
         ui.add_space(6.0);
-        let labels = ["XInput Setup", "Copy Assignment", "Use Retail Settings", "Look Again"];
+        let labels =
+            ["XInput Setup", "Copy Assignment", "Use Retail Settings", "Look Again"].map(super::super::i18n::tr);
         let off = if p.retail.is_none() || !set.saved { 1 << 2 } else { 0 };
         match kit::buttons(ui, m, &labels, None, 0, off) {
             Some(0) => *click = Some(Click::Defaults),
@@ -361,12 +394,12 @@ fn apply(w: &mut World, c: Click) {
         }
         Click::Retail => {
             p.use_retail = true;
-            p.note = "Using the retail Gamepad Config tool's settings.".into();
+            p.note = super::super::i18n::tr("Using the retail Gamepad Config tool's settings.").into();
             Se::Select
         }
         Click::Reread => {
             (p.reread, p.list_devices) = (true, true);
-            p.note = "Looking for the retail settings again.".into();
+            p.note = super::super::i18n::tr("Looking for the retail settings again.").into();
             Se::Select
         }
         Click::Close => {
@@ -410,7 +443,7 @@ fn window(p: &mut Panels, s: &PadCfg) -> Option<Click> {
     let mut click = None;
     p.panel(
         "controller",
-        Some(Title { icon: Some("icons/config"), text: "Controller", note: None, name: false }),
+        Some(Title { icon: Some("icons/config"), text: super::super::i18n::tr("Controller"), note: None, name: false }),
         LIST_W + SIDE_W + 40.0,
         |ui| {
             ui.horizontal_top(|ui| {
@@ -421,13 +454,15 @@ fn window(p: &mut Panels, s: &PadCfg) -> Option<Click> {
             ui.add_space(6.0);
             ui.horizontal(|ui| {
                 let b = Btn::default();
-                if kit::clicked(&kit::button(ui, m, "Close", 90.0, b), b) {
+                if kit::clicked(&kit::button(ui, m, super::super::i18n::tr("Close"), 90.0, b), b) {
                     click = Some(Click::Close);
                 }
                 note(
                     ui,
                     m,
-                    "Vana Client's copy of the retail Gamepad Config tool (Config > Gamepad). Changes apply at once.",
+                    super::super::i18n::tr(
+                        "Vana Client's copy of the retail Gamepad Config tool (Config > Gamepad). Changes apply at once.",
+                    ),
                     "muted",
                 );
             });

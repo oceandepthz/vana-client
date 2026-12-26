@@ -116,7 +116,7 @@ impl TwoFa {
         let start = PathBuf::from(self.folder.as_deref().unwrap_or(&self.default_folder));
         let out = self.picked.clone();
         std::thread::spawn(move || {
-            let mut dialog = rfd::FileDialog::new().set_title("This server's FINAL FANTASY XI folder");
+            let mut dialog = rfd::FileDialog::new().set_title(super::i18n::tr("This server's FINAL FANTASY XI folder"));
             if let Some(dir) = start.ancestors().find(|d| d.is_dir()) {
                 dialog = dialog.set_directory(dir);
             }
@@ -168,12 +168,12 @@ impl TwoFa {
     /// Why the step's button `k` may not send yet: the first button needs a code (the password's code is optional) or
     /// a new password given twice.
     fn refused(&self, k: usize) -> Option<&'static str> {
-        match (&self.step, k) {
-            (Step::Password, 0) if self.new[0].is_empty() => Some("Enter the new password."),
-            (Step::Password, 0) if self.new[0] != self.new[1] => Some("The two new passwords are not the same."),
-            (Step::Scan { .. } | Step::Code(_), 0) if self.code.is_empty() => Some("Enter a code first."),
-            _ => None,
-        }
+        Some(super::i18n::tr_static(match (&self.step, k) {
+            (Step::Password, 0) if self.new[0].is_empty() => "Enter the new password.",
+            (Step::Password, 0) if self.new[0] != self.new[1] => "The two new passwords are not the same.",
+            (Step::Scan { .. } | Step::Code(_), 0) if self.code.is_empty() => "Enter a code first.",
+            _ => return None,
+        }))
     }
 
     /// A field as shown.
@@ -205,7 +205,7 @@ impl TwoFa {
     }
 
     fn text(&self) -> &'static str {
-        match &self.step {
+        super::i18n::tr_static(match &self.step {
             Step::Menu => {
                 "Change this account's password, or turn on two-factor sign-in: logging in then also asks for a code from \
                  an authenticator app on your phone. Game files picks the game folder this server uses."
@@ -224,12 +224,12 @@ impl TwoFa {
             }
             Step::Code(_) => "Enter the code your authenticator app shows now, or your recovery code.",
             Step::Done { text, .. } => text,
-        }
+        })
     }
 
     /// The help line while the window is up.
     pub fn help(&self) -> &'static str {
-        match (&self.step, self.focus) {
+        super::i18n::tr_static(match (&self.step, self.focus) {
             (Step::Menu, 0) => "Change this account's password (the login form's is the current one).",
             (Step::Menu, 1) => "Turn on two-factor sign-in for this account.",
             (Step::Menu, 2) => "Turn off two-factor sign-in (needs a code or the recovery code).",
@@ -245,7 +245,7 @@ impl TwoFa {
             (Step::Scan { .. } | Step::Code(_), 0) => "Type the code.",
             (Step::Done { code: Some(_), .. }, _) => "Write the recovery code down before closing this window.",
             _ => "",
-        }
+        })
     }
 
     /// The server's answer to the last request.
@@ -263,7 +263,7 @@ impl TwoFa {
                         .join(" ");
                     (self.step, self.focus, self.code) = (Step::Scan { qr, side, key }, 0, String::new());
                 }
-                None => self.error = Some("The server's key could not be shown as a QR code.".into()),
+                None => self.error = Some(super::i18n::tr("The server's key could not be shown as a QR code.").into()),
             },
             Ok(Reply::TotpVerified { recovery_code }) => {
                 let text = if matches!(self.step, Step::Scan { .. }) {
@@ -288,20 +288,23 @@ impl TwoFa {
                     && e.downcast_ref::<crate::net::auth::Refused>().is_some_and(|r| r.0 == 0x07) =>
             {
                 self.error = Some(
-                    "Not changed: check the password in the login form, and the code if two-factor sign-in is on."
-                        .into(),
+                    super::i18n::tr(
+                        "Not changed: check the password in the login form, and the code if two-factor sign-in is on.",
+                    )
+                    .into(),
                 )
             }
-            Ok(_) => self.error = Some("Unexpected reply from the login server.".into()),
+            Ok(_) => self.error = Some(super::i18n::tr("Unexpected reply from the login server.").into()),
             // LSB answers every refusal with "Failed to validate credentials".
             Err(e) => {
                 let e = format!("{e:#}");
                 self.error = Some(match &self.step {
                     _ if !e.contains("validate credentials") => e,
-                    Step::Menu => {
-                        "Refused: check the password. If two-factor sign-in is on already, turn it off first.".into()
-                    }
-                    _ => "That code was not accepted (or the password is wrong).".into(),
+                    Step::Menu => super::i18n::tr(
+                        "Refused: check the password. If two-factor sign-in is on already, turn it off first.",
+                    )
+                    .into(),
+                    _ => super::i18n::tr("That code was not accepted (or the password is wrong).").into(),
                 });
             }
         }
@@ -339,7 +342,7 @@ fn layout(lu: &GameUi, size: [u32; 2], st: &TwoFa, busy: bool, f: f32) -> Lay {
     let mut y = 12.0 * f;
     let line =
         |lines: &mut Vec<Line>, y: &mut f32, text: String, colour, centre| push(lines, y, f, cw, text, colour, centre);
-    line(&mut lines, &mut y, TITLE.into(), YELLOW, true);
+    line(&mut lines, &mut y, super::i18n::tr(TITLE).into(), YELLOW, true);
     y += 4.0 * f;
     for l in lu.wrap(st.text(), cw / f) {
         line(&mut lines, &mut y, l, WHITE, false);
@@ -360,22 +363,22 @@ fn layout(lu: &GameUi, size: [u32; 2], st: &TwoFa, busy: bool, f: f32) -> Lay {
     if let Step::Folder = st.step {
         y += 6.0 * f;
         let (head, dir) = match &st.folder {
-            Some(d) => ("This server's own folder:", d),
-            None => ("The default folder:", &st.default_folder),
+            Some(d) => (super::i18n::tr("This server's own folder:"), d),
+            None => (super::i18n::tr("The default folder:"), &st.default_folder),
         };
         line(&mut lines, &mut y, head.into(), WHITE, false);
         line(&mut lines, &mut y, super::fit_tail(lu, dir, cw / f), YELLOW, false);
         if st.picking {
-            line(&mut lines, &mut y, "Choose the folder in the dialog...".into(), GREY, false);
+            line(&mut lines, &mut y, super::i18n::tr("Choose the folder in the dialog...").into(), GREY, false);
         }
     }
     let mut fields = Vec::new();
     let labels = st.fields();
     if !labels.is_empty() {
         y += 8.0 * f;
-        let lw = labels.iter().map(|l| lu.text_width(l)).fold(60.0, f32::max) + 4.0;
+        let lw = labels.iter().map(|l| lu.text_width(super::i18n::tr(l))).fold(60.0, f32::max) + 4.0;
         for l in labels {
-            lines.push(([16.0 * f, y + 1.0 * f, lw * f, LINE * f], (*l).into(), WHITE, false));
+            lines.push(([16.0 * f, y + 1.0 * f, lw * f, LINE * f], super::i18n::tr(l).into(), WHITE, false));
             fields.push([(20.0 + lw) * f, y, cw - (4.0 + lw) * f, 18.0 * f]);
             y += 22.0 * f;
         }
@@ -387,11 +390,12 @@ fn layout(lu: &GameUi, size: [u32; 2], st: &TwoFa, busy: bool, f: f32) -> Lay {
         }
     } else if busy {
         y += 4.0 * f;
-        line(&mut lines, &mut y, "Asking the login server...".into(), GREY, false);
+        line(&mut lines, &mut y, super::i18n::tr("Asking the login server...").into(), GREY, false);
     }
     y += 10.0 * f;
     let names = st.buttons();
-    let widths: Vec<f32> = names.iter().map(|n| ((lu.label_width(n) + 14.0).max(88.0) * f).round()).collect();
+    let widths: Vec<f32> =
+        names.iter().map(|n| ((lu.label_width(super::i18n::tr(n)) + 14.0).max(88.0) * f).round()).collect();
     let mut buttons = Vec::new();
     if matches!(st.step, Step::Menu) {
         // A column, as a menu.
@@ -523,7 +527,7 @@ pub fn window(
     }
     let lay = layout(lu, size, st, busy, f);
     let first = st.fields().len();
-    let names = st.buttons();
+    let names: Vec<&'static str> = st.buttons().iter().map(|n| super::i18n::tr_static(n)).collect();
     if let Some(out) = modern {
         let qr = match (&st.step, lay.qr) {
             (Step::Scan { qr, side, .. }, Some(r)) => Some((r, *side, qr.clone())),
@@ -534,7 +538,7 @@ pub fn window(
             lines: lay.lines,
             qr,
             fields: lay.fields.iter().enumerate().map(|(i, r)| (*r, st.shown(i))).collect(),
-            buttons: lay.buttons.iter().zip(names).map(|(r, n)| (*r, *n)).collect(),
+            buttons: lay.buttons.iter().zip(names).map(|(r, n)| (*r, n)).collect(),
             focus: st.focus,
             busy,
         });

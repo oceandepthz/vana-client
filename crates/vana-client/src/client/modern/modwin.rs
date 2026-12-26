@@ -645,9 +645,9 @@ pub(super) fn body(
             Elem::Input { label, text, key: true, .. } => {
                 let listening = here && win.edit;
                 let shown = if listening {
-                    "Press a key\u{2026}".to_string()
+                    super::super::i18n::tr("Press a key\u{2026}").to_string()
                 } else if text.is_empty() {
-                    "No key".to_string()
+                    super::super::i18n::tr("No key").to_string()
                 } else {
                     crate::client::lua::combo_label(text)
                 };
