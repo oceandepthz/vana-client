@@ -256,19 +256,40 @@ fn palette_scored(w: &World, query: &str) -> Vec<Hit> {
     };
     let rows = super::combat::current_items(w, false);
     for &(c, label) in COMMANDS.iter().filter(|(c, _)| command_in(&rows, *c)) {
-        push(Kind::Ability, c as u16, label.to_string(), None, "command".into(), Some(Journal::Command(c)));
+        push(
+            Kind::Ability,
+            c as u16,
+            super::i18n::tr(label).to_string(),
+            None,
+            super::i18n::tr("command").into(),
+            Some(Journal::Command(c)),
+        );
     }
     for &(_, cat) in magic::cat_rows("menu    magselec") {
         if let Cat::Magic(ty, list) = cat {
             for id in magic::shown(w, Kind::Magic, magic::magic_rows(w, ty, list, 0)) {
-                push(Kind::Magic, id, name(w, Kind::Magic, id), None, magic::type_label(ty).into(), None);
+                push(
+                    Kind::Magic,
+                    id,
+                    name(w, Kind::Magic, id),
+                    None,
+                    super::i18n::tr(magic::type_label(ty)).into(),
+                    None,
+                );
             }
         }
     }
     for &(_, cat) in magic::cat_rows("menu    abiselec") {
         if let Cat::Ability(ty) = cat {
             for id in magic::shown(w, Kind::Ability, magic::ability_rows(w, ty)) {
-                push(Kind::Ability, id, name(w, Kind::Ability, id), None, magic::ability_label(ty).into(), None);
+                push(
+                    Kind::Ability,
+                    id,
+                    name(w, Kind::Ability, id),
+                    None,
+                    super::i18n::tr(magic::ability_label(ty)).into(),
+                    None,
+                );
             }
         }
     }
@@ -282,7 +303,7 @@ fn palette_scored(w: &World, query: &str) -> Vec<Hit> {
     }
     for (id, slot, n) in seen {
         let name = info.and_then(|c| c.item(id)).map(|it| it.name.clone()).unwrap_or_default();
-        push(Kind::Ability, id, name, Some(slot), if n > 1 { format!("item · {n}") } else { "item".into() }, None);
+        push(Kind::Ability, id, name, Some(slot), super::i18n::palette_item_note(n), None);
     }
     out.sort_by_key(|h| std::cmp::Reverse(h.score));
     out

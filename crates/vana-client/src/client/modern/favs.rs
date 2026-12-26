@@ -5,6 +5,7 @@
 
 use super::super::World;
 use super::super::favs::{self, Fav};
+use super::super::i18n;
 use super::super::magic::Kind;
 use super::{Panels, Title, paint};
 use egui::{Align2, Color32, FontId, Rect, Sense, Ui, pos2, vec2};
@@ -28,8 +29,8 @@ pub fn star(ui: &Ui, m: &super::Modern, r: Rect, on: bool, row_hovered: bool) ->
     if resp.hovered() {
         m.tip_with(ui, at, || {
             (
-                (if on { "Remove from Favourites" } else { "Add to Favourites" }).to_string(),
-                "Ctrl+F stars the cursor's row.".to_string(),
+                i18n::tr(if on { "Remove from Favourites" } else { "Add to Favourites" }).to_string(),
+                i18n::tr("Ctrl+F stars the cursor's row.").to_string(),
             )
         });
     }
@@ -98,7 +99,7 @@ pub(super) fn strip(p: &mut Panels, chips: &[Chip]) -> Option<Fav> {
     let mut used = None;
     p.panel(
         "favourites",
-        Some(Title { icon: None, text: "Favourites", note: None, name: false }),
+        Some(Title { icon: None, text: i18n::tr("Favourites"), note: None, name: false }),
         width.max(180.0),
         |ui| {
             for line in chips.chunks(PER_ROW) {
@@ -141,7 +142,9 @@ pub(super) fn strip(p: &mut Panels, chips: &[Chip]) -> Option<Fav> {
                                 m.theme.color("text"),
                             );
                         }
-                        m.tip_with(ui, r, || (c.name.clone(), "Click to use. Unstar it in its list.".to_string()));
+                        m.tip_with(ui, r, || {
+                            (c.name.clone(), i18n::tr("Click to use. Unstar it in its list.").to_string())
+                        });
                         if resp.clicked() && !c.off {
                             used = Some(c.fav);
                         }

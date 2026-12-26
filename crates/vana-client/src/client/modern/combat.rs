@@ -5,7 +5,7 @@
 
 use super::super::magic::Kind;
 use super::super::suggest::Action;
-use super::super::{World, combat, listsearch, magic, monstrosity, suggest};
+use super::super::{World, combat, i18n, listsearch, magic, monstrosity, suggest};
 use super::{Panels, Title, paint};
 use egui::{Align2, Color32, FontFamily, FontId, Sense, pos2, vec2};
 
@@ -85,7 +85,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
             w.entities.get(&t).map(|e| monstrosity::name(e).to_string())
         }
     });
-    let title = if engaged { "Battle" } else { "Commands" };
+    let title = i18n::tr(if engaged { "Battle" } else { "Commands" });
     let (mut clicked, mut arrow) = (None, None);
     let width = if sugg.is_empty() { 270.0 } else { 360.0 };
     let panel = p.panel(
@@ -94,7 +94,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
         width,
         |ui| {
             if !sugg.is_empty() {
-                ui.label(egui::RichText::new("Suggested").size(m.theme.small).color(m.theme.color("gold")));
+                ui.label(egui::RichText::new(i18n::tr("Suggested")).size(m.theme.small).color(m.theme.color("gold")));
                 for (k, (s, (label, icon, off))) in sugg.iter().zip(&shown).enumerate() {
                     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 46.0), Sense::click());
                     let on = on_sugg == Some(k);
@@ -177,7 +177,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                 painter.text(
                     pos2(r.min.x + 52.0, r.center().y),
                     Align2::LEFT_CENTER,
-                    label,
+                    i18n::tr(label),
                     FontId::new(m.theme.ui, FontFamily::Name(super::STRONG.into())),
                     super::rows::label_colour(m, on, off),
                 );

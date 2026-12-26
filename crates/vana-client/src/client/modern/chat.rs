@@ -4,7 +4,7 @@
 //! (logwin::LogAnim) on its rows.
 
 use super::super::combat::is_battle;
-use super::super::{World, cfgapply, event, fep};
+use super::super::{World, cfgapply, event, fep, i18n};
 use super::{Modern, Panels, Show, chatsel, paint};
 use crate::dat::font::{CODE_BASE, code_table};
 use egui::epaint::RectShape;
@@ -178,11 +178,11 @@ fn tabs(ui: &mut Ui, m: &Modern, alpha: f32, unread: &[u32; 11], hidden: &[Strin
     super::tabs::baseline(ui.painter(), m, Rect::from_min_max(row.min, pos2(end, row.min.y + super::tabs::H)), alpha);
     let widths: Vec<(usize, f32)> = (0..TABS.len())
         .filter(|&i| tab_shown(hidden, i))
-        .map(|i| (i, super::tabs::width(ui, TABS[i].0, &font, 56.0)))
+        .map(|i| (i, super::tabs::width(ui, i18n::tr(TABS[i].0), &font, 56.0)))
         .collect();
     let mut open_tab = None;
     for (i, w) in fitting(&widths, tab as usize, end - row.min.x) {
-        let name = TABS[i].0;
+        let name = i18n::tr(TABS[i].0);
         let r = Rect::from_min_size(pos2(x, row.min.y), vec2(w, super::tabs::H));
         x = r.max.x + 3.0;
         let resp = ui.interact(r, ui.scope_id().with(("chat tab", i)), Sense::click());
@@ -229,7 +229,12 @@ fn tabs(ui: &mut Ui, m: &Modern, alpha: f32, unread: &[u32; 11], hidden: &[Strin
         let c = if resp.hovered() || open { Color32::WHITE } else { Color32::from_gray(205) };
         ui.painter().add(paint::image(&s, g.min, g.width(), c.gamma_multiply(alpha)));
     }
-    m.tip(ui, g, "Chat settings", "The font size, battle lines in All, their condensing, and which tabs show.");
+    m.tip(
+        ui,
+        g,
+        i18n::tr("Chat settings"),
+        i18n::tr("The font size, battle lines in All, their condensing, and which tabs show."),
+    );
     (g, resp.clicked())
 }
 
@@ -258,11 +263,11 @@ fn settings(
             let inner = egui::Frame::NONE.inner_margin(super::MARGIN).show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 8.0;
-                    let (r, _) = ui.allocate_exact_size(vec2(96.0, 28.0), Sense::hover());
+                    let (r, _) = ui.allocate_exact_size(vec2(124.0, 28.0), Sense::hover());
                     ui.painter().text(
                         pos2(r.min.x, r.center().y),
                         egui::Align2::LEFT_CENTER,
-                        "Font Size",
+                        i18n::tr("Font Size"),
                         FontId::proportional(m.theme.ui),
                         m.theme.color("text"),
                     );
@@ -306,16 +311,16 @@ fn settings(
                 // The battle lines on All, or on the Battle tab alone (not retail).
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 8.0;
-                    let (r, _) = ui.allocate_exact_size(vec2(96.0, 28.0), Sense::hover());
+                    let (r, _) = ui.allocate_exact_size(vec2(124.0, 28.0), Sense::hover());
                     ui.painter().text(
                         pos2(r.min.x, r.center().y),
                         egui::Align2::LEFT_CENTER,
-                        "Battle in All",
+                        i18n::tr("Battle in All"),
                         FontId::proportional(m.theme.ui),
                         m.theme.color("text"),
                     );
                     for (val, label) in [(true, "Shown"), (false, "Hidden")] {
-                        if super::craft::button(ui, m, label, 80.0, *battle_in_all == val, false)
+                        if super::craft::button(ui, m, i18n::tr(label), 80.0, *battle_in_all == val, false)
                             && *battle_in_all != val
                         {
                             *battle_in_all = val;
@@ -327,16 +332,18 @@ fn settings(
                 // An action's lines that differ only in their number as one line (BattleMod's condensing; not retail).
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 8.0;
-                    let (r, _) = ui.allocate_exact_size(vec2(96.0, 28.0), Sense::hover());
+                    let (r, _) = ui.allocate_exact_size(vec2(124.0, 28.0), Sense::hover());
                     ui.painter().text(
                         pos2(r.min.x, r.center().y),
                         egui::Align2::LEFT_CENTER,
-                        "Condense",
+                        i18n::tr("Condense"),
                         FontId::proportional(m.theme.ui),
                         m.theme.color("text"),
                     );
                     for (val, label) in [(true, "On"), (false, "Off")] {
-                        if super::craft::button(ui, m, label, 80.0, *condense == val, false) && *condense != val {
+                        if super::craft::button(ui, m, i18n::tr(label), 80.0, *condense == val, false)
+                            && *condense != val
+                        {
                             *condense = val;
                             changed = true;
                         }
@@ -346,11 +353,11 @@ fn settings(
                 // The tabs (not retail): each lit while it shows; a hidden tab's lines still show on All.
                 ui.horizontal_top(|ui| {
                     ui.spacing_mut().item_spacing.x = 8.0;
-                    let (r, _) = ui.allocate_exact_size(vec2(96.0, 28.0), Sense::hover());
+                    let (r, _) = ui.allocate_exact_size(vec2(124.0, 28.0), Sense::hover());
                     ui.painter().text(
                         pos2(r.min.x, r.center().y),
                         egui::Align2::LEFT_CENTER,
-                        "Tabs",
+                        i18n::tr("Tabs"),
                         FontId::proportional(m.theme.ui),
                         m.theme.color("text"),
                     );
@@ -361,7 +368,7 @@ fn settings(
                                 ui.spacing_mut().item_spacing.x = 6.0;
                                 for &i in row {
                                     let shown = tab_shown(hidden, i);
-                                    if super::craft::button(ui, m, TABS[i].0, 104.0, shown, false) {
+                                    if super::craft::button(ui, m, i18n::tr(TABS[i].0), 104.0, shown, false) {
                                         if shown {
                                             hidden.push(TABS[i].0.to_string());
                                         } else {
@@ -529,10 +536,11 @@ fn input(ui: &mut Ui, m: &Modern, v: &InputView, t: f32, size: f32, r: Rect) {
     let font = FontId::proportional(size);
     // The channel as a tab on the line's top edge (it takes no click); the line keeps what was typed.
     let tf = FontId::proportional(m.theme.small);
-    let tw = ui.fonts_mut(|f| f.layout_no_wrap(v.channel.to_string(), tf.clone(), Color32::WHITE).size().x);
+    let channel = i18n::tr(v.channel);
+    let tw = ui.fonts_mut(|f| f.layout_no_wrap(channel.to_string(), tf.clone(), Color32::WHITE).size().x);
     let tab = Rect::from_min_size(pos2(r.min.x + 10.0, r.min.y - TAB_RISE), vec2(tw + 28.0, TAB_H));
     super::chrome::nine(ui.painter(), m, "controls/tab_active", tab, super::chrome::Scale::Stretch, Color32::WHITE);
-    ui.painter().text(tab.center() + vec2(0.0, 1.0), egui::Align2::CENTER_CENTER, v.channel, tf, m.theme.color("gold"));
+    ui.painter().text(tab.center() + vec2(0.0, 1.0), egui::Align2::CENTER_CENTER, channel, tf, m.theme.color("gold"));
     let p = ui.painter().with_clip_rect(r.shrink(4.0));
     let mut x = r.min.x + 12.0;
     // The mouse: a press puts the caret, a drag selects, a right click opens the menu (chatsel.rs).
@@ -650,7 +658,7 @@ fn commands(ui: &mut Ui, m: &Modern, h: &super::super::cmdhint::Hint, bottom_lef
                     }
                     if h.rows.len() > rows.len() {
                         ui.label(
-                            egui::RichText::new(format!("{} of {} (Up / Down)", first + rows.len(), h.rows.len()))
+                            egui::RichText::new(i18n::cmd_hint_page(first + rows.len(), h.rows.len()))
                                 .size(m.theme.small - 1.0)
                                 .color(m.theme.color("muted")),
                         );
@@ -888,7 +896,7 @@ fn empty_tab(p: &egui::Painter, m: &Modern, tab: u8, at: egui::Pos2, size: f32) 
     p.text(
         at,
         egui::Align2::LEFT_TOP,
-        format!("No {name} messages. All shows everything."),
+        i18n::chat_empty_tab(name),
         FontId::proportional(size * 0.85),
         m.theme.color("muted"),
     );
@@ -1004,7 +1012,7 @@ fn full(p: &mut Panels, w: &mut World) {
                     ui.painter().text(
                         pos2(fr.max.x + 10.0, fr.center().y),
                         egui::Align2::LEFT_CENTER,
-                        format!("{shown} lines"),
+                        i18n::chat_found_lines(shown),
                         FontId::proportional(m.theme.small),
                         m.theme.color("muted"),
                     );
