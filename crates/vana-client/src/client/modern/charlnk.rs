@@ -4,6 +4,7 @@
 
 use super::super::World;
 use super::super::charlnk::{self, CHARLNK};
+use super::super::i18n;
 use super::{Panels, Title};
 use egui::{Align2, Color32, FontId, Rect, Sense, pos2, vec2};
 
@@ -21,7 +22,8 @@ pub fn draw(p: &mut Panels, w: &mut World) {
     let rows: Vec<(u16, String)> = charlnk::ORDER
         .iter()
         .map(|&k| {
-            (k, gu.child_caption(CHARLNK, k).or_else(|| gu.focus_text(CHARLNK, k)[1].clone()).unwrap_or_default())
+            let raw = gu.child_caption(CHARLNK, k).or_else(|| gu.focus_text(CHARLNK, k)[1].clone()).unwrap_or_default();
+            (k, i18n::tr(&raw).to_string())
         })
         .collect();
     let name = charlnk::shown_name(w, &c).to_string();

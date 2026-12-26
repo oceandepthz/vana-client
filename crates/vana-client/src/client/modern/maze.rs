@@ -3,6 +3,7 @@
 //! runes in their element's colour and the held one over them; the rune or voucher text under it.
 
 use super::super::World;
+use super::super::i18n;
 use super::super::maze::{self, Mode, Row};
 use super::craft::tint;
 use super::{Panels, STRONG, Title};
@@ -13,7 +14,6 @@ const ROW: f32 = 28.0;
 const ICON: f32 = 20.0;
 const TALL: f32 = 12.0 * (ROW + 2.0);
 const CELL: f32 = 44.0;
-const ELEMENTS: [&str; 9] = ["Fire", "Ice", "Wind", "Earth", "Lightning", "Water", "Light", "Dark", ""];
 const SHAPES: [&str; 11] = ["Domino", "Corner", "Line of 3", "T", "Square", "L", "J", "S", "Z", "Line of 4", "Cross"];
 
 /// An element's colour (the rune sprites' hues; 8 none).
@@ -128,7 +128,7 @@ fn filter_rows(ui: &mut Ui, m: &super::Modern, cursor: u16) -> Option<u16> {
         ui.painter().text(
             pos2(rect.min.x + 56.0, rect.center().y),
             Align2::LEFT_CENTER,
-            *name,
+            i18n::tr(*name),
             FontId::proportional(m.theme.small),
             m.theme.color("text"),
         );
@@ -180,7 +180,7 @@ fn grid(ui: &mut Ui, m: &super::Modern, v: &maze::View, carrying: bool) -> GridM
                 p.text(
                     rc.center(),
                     Align2::CENTER_CENTER,
-                    &ELEMENTS[e as usize][..1],
+                    i18n::element_name(e as usize).chars().next().map(|c| c.to_string()).unwrap_or_default(),
                     FontId::proportional(m.theme.small),
                     element_colour(e as u8).gamma_multiply(0.8),
                 );
@@ -245,7 +245,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
     let m = p.m;
     let free = w.confirm.is_none();
     let carrying = v.on_grid && v.held.is_some_and(|h| h.3);
-    let title = gu.title_msg(0x96).unwrap_or_else(|| "Tabula".into());
+    let title = gu.title_msg(0x96).unwrap_or_else(|| i18n::tr("Tabula").into());
     let (mut list, mut filter, mut mouse) = (None, None, GridMouse::default());
     p.panel("window", Some(Title { icon: Some("icons/items"), text: &title, note: Some(&v.tabula), name: false }), COL_W + CELL * 5.0 + 32.0 + 44.0, |ui| {
         ui.horizontal_top(|ui| {
@@ -253,24 +253,24 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                 ui.set_width(COL_W);
                 match v.sibo {
                     Some(c) => {
-                        heading(ui, m, &gu.menu_msg(0x2a4, "Narrow down list of Maze Runes by type."));
+                        heading(ui, m, &gu.menu_msg(0x2a4, i18n::tr("Narrow down list of Maze Runes by type.")));
                         if free {
                             filter = filter_rows(ui, m, c);
                         }
                     }
                     None => {
-                        let what = match v.mode {
+                        let what = i18n::tr(match v.mode {
                             Mode::Vouchers => "Maze Vouchers",
                             Mode::Runes => "Maze Runes",
                             Mode::Placed => "Runes on the tabula",
-                        };
+                        });
                         let shown = match v.filter {
-                            Some(f) => format!("{what}: {}", SHAPES[f as usize % SHAPES.len()]),
+                            Some(f) => format!("{what}: {}", i18n::tr(SHAPES[f as usize % SHAPES.len()])),
                             None => what.to_string(),
                         };
                         heading(ui, m, &shown);
                         if v.list.is_empty() {
-                            ui.label(egui::RichText::new("None learned.").size(m.theme.small).color(m.theme.color("muted")));
+                            ui.label(egui::RichText::new(i18n::tr("None learned.")).size(m.theme.small).color(m.theme.color("muted")));
                         }
                         list = rows(ui, m, w, &v.list, v.cursor, free && !v.on_grid);
                     }
@@ -287,13 +287,13 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                             ui.label(egui::RichText::new(name).size(m.theme.ui).color(tint(m, maze::GREEN)));
                         });
                     }
-                    None => heading(ui, m, if v.edit { "Choose a Maze Voucher" } else { "" }),
+                    None => heading(ui, m, if v.edit { i18n::tr("Choose a Maze Voucher") } else { "" }),
                 }
                 ui.add_space(6.0);
                 mouse = grid(ui, m, &v, free && carrying);
                 ui.add_space(6.0);
                 if carrying {
-                    ui.label(egui::RichText::new("Arrows or the mouse move it, Num- or the wheel turns it, Enter places it, Escape drops it.").size(m.theme.small).color(m.theme.color("muted")));
+                    ui.label(egui::RichText::new(i18n::tr("Arrows or the mouse move it, Num- or the wheel turns it, Enter places it, Escape drops it.")).size(m.theme.small).color(m.theme.color("muted")));
                 }
             });
         });
@@ -304,7 +304,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
             ui.label(egui::RichText::new(&v.help_line).size(m.theme.small).color(m.theme.color("muted")));
         }
         if v.edit {
-            ui.label(egui::RichText::new("Changes are sent when the tabula closes.").size(m.theme.small).color(m.theme.color("muted")));
+            ui.label(egui::RichText::new(i18n::tr("Changes are sent when the tabula closes.")).size(m.theme.small).color(m.theme.color("muted")));
         }
     });
     if !free {

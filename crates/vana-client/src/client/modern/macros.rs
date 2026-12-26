@@ -3,7 +3,7 @@
 //! rows as buttons; the editor with mcrledit's. And the palette shown while Ctrl or Alt is held.
 
 use super::super::game_ui::GameUi;
-use super::super::{World, esedit, esmenu, macroedit};
+use super::super::{World, esedit, esmenu, i18n, macroedit};
 use super::kit::{self, At, Btn, Stop};
 use super::{MenuWin, Panels, Title, paint, social};
 use egui::{Align2, Color32, FontId, Rect, Sense, Ui, pos2, vec2};
@@ -105,7 +105,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
     let mut found = super::lists::found(p, w, "macros");
     p.panel(
         "window",
-        Some(Title { icon: Some("icons/macro"), text: "Macros", note: None, name: false }),
+        Some(Title { icon: Some("icons/macro"), text: i18n::tr("Macros"), note: None, name: false }),
         width,
         |ui| {
             if super::lists::rows_or(ui, m, &mut found) {
@@ -284,7 +284,8 @@ pub fn key(w: &mut World, gu: &GameUi, key: egui::Key, shift: bool) -> bool {
 }
 
 fn caption(gu: &GameUi, menu: &str, child: u16, fallback: &str) -> String {
-    gu.child_caption(menu, child).unwrap_or_else(|| fallback.to_string())
+    let raw = gu.child_caption(menu, child).unwrap_or_else(|| fallback.to_string());
+    i18n::tr(&raw).to_string()
 }
 
 /// The kit's button `width` wide; true when clicked (and not off).
@@ -415,7 +416,7 @@ fn keycap(
 fn palettes(ui: &mut Ui, m: &super::Modern, gu: &GameUi, pv: &macroedit::Palettes, mouse: &mut Mouse) {
     ui.label(egui::RichText::new(&pv.book).size(m.theme.ui).color(m.theme.color("gold")));
     ui.add_space(4.0);
-    let sets: Vec<String> = (1..=10).map(|s| format!("Set {s}")).collect();
+    let sets: Vec<String> = (1..=10).map(i18n::macro_set_tab).collect();
     let labels: Vec<&str> = sets.iter().map(String::as_str).collect();
     if let Some(s) = kit::tab_strip(ui, m, "macro sets", &labels, pv.set, pv.tabs) {
         mouse.set = Some(s);
@@ -478,7 +479,7 @@ fn editor(ui: &mut Ui, m: &super::Modern, gu: &GameUi, e: &macroedit::EditorView
         let child = f as u16 + 3;
         let (r, resp) = ui.allocate_exact_size(vec2(LINE_W, ROW), Sense::click());
         row_face(ui, m, r, e.sel == child, e.focused || e.editing == Some(f), resp.hovered());
-        let label = if f == 0 { "Title".to_string() } else { format!("{f}") };
+        let label = if f == 0 { i18n::tr("Title").to_string() } else { format!("{f}") };
         ui.painter().text(
             pos2(r.min.x + 50.0, r.center().y),
             Align2::RIGHT_CENTER,
@@ -538,7 +539,7 @@ fn held_palette(p: &mut Panels, w: &World) {
     let placed = p.layout.contains_key("macro palette");
     let at = (!placed).then(|| pos2(screen.center().x - width / 2.0, edge - h - 6.0));
     let label = if pal == 1 { "Ctrl" } else { "Alt" };
-    let note = format!("{}  Set {}", mac.book_title(mac.book), mac.set + 1);
+    let note = i18n::macro_palette_note(&mac.book_title(mac.book), mac.set + 1);
     let titles: Vec<String> = (0..10).map(|k| mac.recs[k + 10 * (pal - 1)].title()).collect();
     let off: Vec<bool> = (0..10).map(|k| m.macro_off(w, &mac.recs[k + 10 * (pal - 1)])).collect();
     let cur = w.palette.3[pal - 1];
@@ -595,7 +596,7 @@ const TILE: f32 = 52.0;
 fn equip_sets(p: &mut Panels, w: &mut World, gu: &GameUi, v: &esmenu::View) {
     let (m, ctx) = (p.m, p.ctx);
     let Some(info) = w.item_info.clone() else { return };
-    let title = gu.title_msg(0xac).unwrap_or_else(|| "Equipment Sets".into());
+    let title = gu.title_msg(0xac).unwrap_or_else(|| i18n::tr("Equipment Sets").into());
     let enter = |w: &mut World| macroedit::key(w, gu, egui::Key::Enter);
     let mut found = super::lists::found(p, w, "macros");
     if let Some(e) = &v.editor {
@@ -669,7 +670,7 @@ fn equip_sets(p: &mut Panels, w: &mut World, gu: &GameUi, v: &esmenu::View) {
                                     ui.painter().text(
                                         r.center(),
                                         Align2::CENTER_CENTER,
-                                        SLOT_NAMES[c as usize - 1],
+                                        i18n::tr(SLOT_NAMES[c as usize - 1]),
                                         FontId::proportional(m.theme.small * 0.85),
                                         m.theme.color("muted"),
                                     );
@@ -680,7 +681,7 @@ fn equip_sets(p: &mut Panels, w: &mut World, gu: &GameUi, v: &esmenu::View) {
                             }
                         }
                         ui.add_space(8.0);
-                        if button(ui, m, "Done", 120.0, Btn::default()) {
+                        if button(ui, m, i18n::tr("Done"), 120.0, Btn::default()) {
                             done = true;
                         }
                     });
@@ -689,7 +690,9 @@ fn equip_sets(p: &mut Panels, w: &mut World, gu: &GameUi, v: &esmenu::View) {
                         ui.set_width(380.0);
                         let stores: Vec<(String, u8)> = STORES
                             .iter()
-                            .filter_map(|&(child, c)| Some((gu.child_caption("menu    mcrmogc", child)?, c)))
+                            .filter_map(|&(child, c)| {
+                                Some((i18n::tr(&gu.child_caption("menu    mcrmogc", child)?).to_string(), c))
+                            })
                             .collect();
                         let labels: Vec<&str> = stores.iter().map(|(n, _)| n.as_str()).collect();
                         let open = stores.iter().position(|(_, c)| *c == e.container);

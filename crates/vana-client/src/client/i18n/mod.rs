@@ -1,11 +1,16 @@
 //! クライアント UI の簡易多言語（i18n）テーブルとヘルパー。
 //! `config.json` の `language`（`dat::lang::client()`）が `Lang::Ja` のときに日本語を返す。
 
+mod character_social;
 mod combat_chat;
 mod items_econ;
 
 use crate::dat::items::Lang;
 
+pub use character_social::{
+    element_name, macro_palette_note, macro_set_tab, region_orders_fallback, social_mail_to, social_rank,
+    social_search_found, status_mentor,
+};
 pub use combat_chat::{
     chat_empty_tab, chat_found_lines, cmd_hint_page, out_of_range_label, palette_item_note, range_label,
     search_more_hits, target_dist_label,
@@ -114,7 +119,10 @@ pub fn when_note(next_zone: bool, restart: bool) -> &'static str {
 
 /// 英語原文に対する日本語訳テーブル。
 fn ja_str(en: &str) -> Option<&'static str> {
-    core_ja_str(en).or_else(|| combat_chat::ja_str(en)).or_else(|| items_econ::ja_str(en))
+    core_ja_str(en)
+        .or_else(|| combat_chat::ja_str(en))
+        .or_else(|| items_econ::ja_str(en))
+        .or_else(|| character_social::ja_str(en))
 }
 
 /// 主要メニュー・設定・共通 UI の日本語訳テーブル。
