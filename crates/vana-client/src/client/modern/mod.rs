@@ -1023,7 +1023,9 @@ fn ko(p: &mut Panels, w: &mut World) {
     }
     let (m, Some(gu)) = (p.m, p.gu) else { return };
     let screen = p.ctx.content_rect();
-    let caption = |menu: &str, k: u16, d: &str| gu.child_caption(menu, k).unwrap_or_else(|| d.to_string());
+    let caption = |menu: &str, k: u16, d: &str| {
+        gu.child_caption(menu, k).map(|s| super::i18n::tr(&s).to_string()).unwrap_or_else(|| d.to_string())
+    };
     let size = m.theme.ui;
     let font = FontId::proportional(size);
     let width = (size * 7.5).max(120.0);
@@ -1031,14 +1033,14 @@ fn ko(p: &mut Panels, w: &mut World) {
         const W: f32 = 340.0;
         let mon = monstrosity::active(w);
         let menu = if mon { "menu    mp_dead" } else { "menu    dead" };
-        let title = gu.focus_text("menu    dead", 1)[1].clone().unwrap_or_else(|| "K.O.".into());
+        let title = gu.focus_text("menu    dead", 1)[1].clone().unwrap_or_else(|| super::i18n::tr("K.O.").into());
         let focused = w.confirm.is_none() && w.ko_offer != 2;
         let s = w.ko_deadline.saturating_sub(vana_now(w));
-        let left = format!("Time left  {}:{:02}", s / 60, s % 60);
+        let left = format!("{}  {}:{:02}", super::i18n::tr("Time Left"), s / 60, s % 60);
         let rows: Vec<(u16, String)> = if mon {
-            vec![(1, caption(menu, 1, "Retry")), (2, caption(menu, 2, "Cancel"))]
+            vec![(1, caption(menu, 1, super::i18n::tr("Retry"))), (2, caption(menu, 2, super::i18n::tr("Cancel")))]
         } else {
-            vec![(1, caption(menu, 1, "Back to Home Point"))]
+            vec![(1, caption(menu, 1, super::i18n::tr("Back to Home Point")))]
         };
         let mut pick = None;
         let at = pos2(screen.center().x - W / 2.0, screen.min.y + screen.height() * 0.3);
@@ -1082,8 +1084,11 @@ fn ko(p: &mut Panels, w: &mut World) {
         let edge = m.chat_edge.get().filter(|c| !c.1).map_or(screen.max.y, |(r, _)| r.min.y).min(screen.max.y);
         let h = m.rects.borrow().get("raise").map_or(110.0, |r| r.height());
         let at = pos2(screen.width() * 0.0121, edge - h - 6.0);
-        let title = gu.focus_text("menu    resynus", 1)[1].clone().unwrap_or_else(|| "Revival".into());
-        let (yes, no) = (caption("menu    resynus", 1, "Accept"), caption("menu    resynus", 2, "Decline"));
+        let title = gu.focus_text("menu    resynus", 1)[1].clone().unwrap_or_else(|| super::i18n::tr("Revival").into());
+        let (yes, no) = (
+            caption("menu    resynus", 1, super::i18n::tr("Accept")),
+            caption("menu    resynus", 2, super::i18n::tr("Decline")),
+        );
         let mut click = None;
         p.panel_at(
             "raise",
@@ -1108,9 +1113,12 @@ fn confirm(p: &mut Panels, w: &mut World) {
     let screen = p.ctx.content_rect();
     // On the chat window, else the screen's bottom (a faded chat window folds into the screen's edge).
     let edge = m.chat_edge.get().filter(|c| !c.1).map_or(screen.max.y, |(r, _)| r.min.y).min(screen.max.y);
-    let caption =
-        |k: u16, d: &str| p.gu.and_then(|g| g.child_caption("menu    comyn", k)).unwrap_or_else(|| d.to_string());
-    let (y_label, n_label) = (caption(1, "Yes"), caption(2, "No"));
+    let caption = |k: u16, d: &str| {
+        p.gu.and_then(|g| g.child_caption("menu    comyn", k))
+            .map(|s| super::i18n::tr(&s).to_string())
+            .unwrap_or_else(|| d.to_string())
+    };
+    let (y_label, n_label) = (caption(1, super::i18n::tr("Yes")), caption(2, super::i18n::tr("No")));
     let text = w.confirm_text.clone();
     let h = m.rects.borrow().get("confirm").map_or(110.0, |r| r.height());
     let at = pos2(screen.width() * 0.0121, edge - h - 6.0);
@@ -1217,7 +1225,10 @@ fn event_input(p: &mut Panels, w: &World) {
     let m = p.m;
     let title = match inp.kind {
         1..=5 => gu.group_b([0xb9, 0xbe, 0xb9, 0xc8, 0xc9][inp.kind as usize - 1]).unwrap_or_default(),
-        _ => gu.child_caption("menu    passinpu", 1).unwrap_or_else(|| "Password:".into()),
+        _ => gu
+            .child_caption("menu    passinpu", 1)
+            .map(|s| super::i18n::tr(&s).to_string())
+            .unwrap_or_else(|| super::i18n::tr("Password:").into()),
     };
     let text = String::from_utf8_lossy(&inp.text).into_owned();
     let caret = inp.caret.min(text.len());

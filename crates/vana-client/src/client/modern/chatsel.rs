@@ -223,7 +223,15 @@ pub fn draw_menu(ctx: &egui::Context, m: &Modern) {
     let act = match menu {
         Menu::Log { at, line } => {
             let sel = m.log_text.borrow().clone().filter(|t| !t.is_empty());
-            match self::menu(ctx, m, at, &[("Copy", sel.is_some()), ("Copy Line", line.is_some())]) {
+            match self::menu(
+                ctx,
+                m,
+                at,
+                &[
+                    (super::super::i18n::tr("Copy"), sel.is_some()),
+                    (super::super::i18n::tr("Copy Line"), line.is_some()),
+                ],
+            ) {
                 Some(0) => sel.map(Act::Copy),
                 Some(1) => line.map(Act::Copy),
                 _ => None,
@@ -231,7 +239,17 @@ pub fn draw_menu(ctx: &egui::Context, m: &Modern) {
         }
         Menu::Line { at } => {
             let sel = m.line_sel.get();
-            match self::menu(ctx, m, at, &[("Cut", sel), ("Copy", sel), ("Paste", true), ("Select All", true)]) {
+            match self::menu(
+                ctx,
+                m,
+                at,
+                &[
+                    (super::super::i18n::tr("Cut"), sel),
+                    (super::super::i18n::tr("Copy"), sel),
+                    (super::super::i18n::tr("Paste"), true),
+                    (super::super::i18n::tr("Select All"), true),
+                ],
+            ) {
                 Some(0) => Some(Act::Cut),
                 Some(1) => Some(Act::CopyLine),
                 Some(2) => Some(Act::Paste),

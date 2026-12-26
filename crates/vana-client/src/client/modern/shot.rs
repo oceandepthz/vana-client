@@ -611,6 +611,7 @@ fn sample(m: &Modern, ctx: &egui::Context, layout: &mut Layout, opts: &Opts) {
         &mut p,
         "party",
         "Party",
+        false,
         &[
             row(0, "Lenon", 5, true, 0.98, false, vec![]),
             row(1, "Raven", 1, true, 0.88, false, theirs.clone()),
@@ -657,8 +658,8 @@ fn sample(m: &Modern, ctx: &egui::Context, layout: &mut Layout, opts: &Opts) {
             ally(11, "Trion", 7, true, 0.77, 0, true),
         ];
         let a2 = [ally(12, "Zeid", 8, true, 0.66, 1, true), ally(13, "Lion", 6, true, 1.0, 0, true)];
-        hud::party_panel(&mut p, "alliance1", "Alliance", &a1, &[], false, None, None);
-        hud::party_panel(&mut p, "alliance2", "Alliance", &a2, &[], false, None, None);
+        hud::party_panel(&mut p, "alliance1", "Alliance", false, &a1, &[], false, None, None);
+        hud::party_panel(&mut p, "alliance2", "Alliance", false, &a2, &[], false, None, None);
     }
     hud::cast_panel(&mut p, "cast", "Casting", 0.6, "60%");
     // A refused action's chip over the cast bar (pending.rs).

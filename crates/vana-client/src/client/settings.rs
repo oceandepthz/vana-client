@@ -43,6 +43,7 @@ pub struct Settings {
     pub cursor_size: u32,
     pub keys_hide_cursor: bool,
     pub modern_ui: bool,
+    pub language: String,
     pub modern_scale: u32,
     pub modern_opacity: u32,
     pub modern_theme: String,
@@ -96,6 +97,7 @@ impl Settings {
             cursor_size: c.cursor_size,
             keys_hide_cursor: c.keys_hide_cursor,
             modern_ui: c.modern_ui,
+            language: c.language.clone(),
             modern_scale: c.modern_scale,
             modern_opacity: pct(c.modern_opacity),
             modern_theme: c.modern_theme.clone(),
@@ -138,6 +140,7 @@ impl Settings {
         c.cursor_size = self.cursor_size;
         c.keys_hide_cursor = self.keys_hide_cursor;
         c.modern_ui = self.modern_ui;
+        c.language = self.language.clone();
         c.modern_scale = self.modern_scale;
         c.modern_opacity = self.modern_opacity as f32 / 100.0;
         c.modern_theme = self.modern_theme.clone();
@@ -201,6 +204,7 @@ enum Val {
     /// The graphics adapter ("Default" then the app's list).
     Gpu,
     ModernUi,
+    Language,
     ModernScale,
     ModernOpacity,
     ModernTheme,
@@ -726,6 +730,13 @@ fn rows(kind: Kind, tab: usize, in_game: bool, modern: bool) -> &'static [SRow] 
             &[(0, "Classic"), (1, "Modern")],
             Now,
         ),
+        row(
+            "Language",
+            "Client and game text language (Japanese, English, German, French).",
+            Language,
+            &[(0, "日本語"), (1, "English"), (2, "Deutsch"), (3, "Français")],
+            Restart,
+        ),
         row("Interface Size", "How big the modern windows are (not retail).", ModernScale, MODERN_SCALES, Now),
         row(
             "Panel Opacity",
@@ -1191,6 +1202,9 @@ impl SettingsUi {
             Val::MoveRate => self.s.move_rate,
             Val::PartyTp => self.s.party_tp as u32,
             Val::ModernUi => self.s.modern_ui as u32,
+            Val::Language => {
+                crate::dat::items::Lang::parse(&self.s.language).unwrap_or(crate::dat::items::Lang::En) as u32
+            }
             Val::ModernScale => self.s.modern_scale,
             Val::ModernOpacity => self.s.modern_opacity,
             Val::ResetPlaces => self.s.reset_places as u32,
@@ -1267,6 +1281,15 @@ impl SettingsUi {
             Val::MoveRate => self.s.move_rate = x,
             Val::PartyTp => self.s.party_tp = x != 0,
             Val::ModernUi => self.s.modern_ui = x != 0,
+            Val::Language => {
+                self.s.language = match x {
+                    0 => "ja",
+                    2 => "de",
+                    3 => "fr",
+                    _ => "en",
+                }
+                .into();
+            }
             Val::ModernScale => self.s.modern_scale = x,
             Val::ModernOpacity => self.s.modern_opacity = x,
             Val::ResetPlaces => self.s.reset_places = x != 0,
@@ -1741,7 +1764,7 @@ impl SettingsUi {
         // miss00: the arrows and the page's name.
         gu.sprite("menu    frames", 25, x + ARROWS[0], y + ARROW_Y, N);
         gu.sprite("menu    frames", 26, x + ARROWS[1], y + ARROW_Y, N);
-        gu.text(&self.tabs()[self.tab], x + NAME_XY.0, y + NAME_XY.1, 0, [0x80; 4]);
+        gu.text(super::i18n::tr(&self.tabs()[self.tab]), x + NAME_XY.0, y + NAME_XY.1, 0, [0x80; 4]);
         if self.row == 0 {
             gu.cursor(x + NAME_XY.0 - 4.0, y + NAME_XY.1);
         }
@@ -1763,7 +1786,7 @@ impl SettingsUi {
             if let Some(b) = gu.cell_bounds("menu    windowps", 465, 2) {
                 gu.sprite_cells("menu    windowps", 465, 2..3, x + 20.0 - b[0], hy + 2.0 - b[1], N);
             }
-            let mut head = r.label.clone();
+            let mut head = super::i18n::tr(&r.label).to_string();
             let icon_w = if self.warns(r) { 16.0 } else { 0.0 };
             while gu.label_width(&head) > head_room - icon_w && head.pop().is_some() {}
             gu.label(&head, x + 32.0, hy, N, false);
@@ -1771,8 +1794,8 @@ impl SettingsUi {
                 if self.warns(r) { gu.warning_icon(x + 32.0 + gu.label_width(&head) + 4.0, hy) + 4.0 } else { 0.0 };
             // A slider's value at the heading's end, right-aligned to the slider's (cut to the room left).
             if matches!(Self::ctl(r), Ctl::Slider) {
-                let room = SLIDER_X + SLIDER_W - 32.0 - gu.label_width(&r.label) - icon - 16.0;
-                let mut v = self.shown(r);
+                let room = SLIDER_X + SLIDER_W - 32.0 - gu.label_width(&head) - icon - 16.0;
+                let mut v = super::i18n::tr(&self.shown(r)).to_string();
                 while gu.label_width(&v) > room && v.pop().is_some() {}
                 let vw = gu.label_width(&v);
                 gu.label(&v, x + SLIDER_X + SLIDER_W - vw, hy, N, false);
@@ -1784,7 +1807,7 @@ impl SettingsUi {
                         let d = if on { -1.0 } else { 0.0 };
                         button(gu, [x + b[0] + d, y + b[1] + d, b[2], b[3]], if on { ON } else { N });
                         // A caption cut to its button (a row narrowed to fit the frame).
-                        let mut cap = r.choices[*c].1.clone();
+                        let mut cap = super::i18n::tr(&r.choices[*c].1).to_string();
                         while gu.label_width(&cap) > b[2] - 12.0 && cap.pop().is_some() {}
                         gu.label(&cap, x + b[0] + 5.0 + d, y + b[1] + 1.0 + d, if on { ON } else { N }, true);
                         if r.choices[*c].0 == self.get(r.val) {
@@ -1911,17 +1934,13 @@ impl SettingsUi {
             return if self.s.modern_ui { self.modern_mods_help() } else { self.mods_help() };
         }
         let Some(r) = self.row.checked_sub(1).and_then(|i| self.rows().get(i).cloned()) else {
-            return format!("Left / Right: another page of {}.", self.title().to_lowercase());
+            return super::i18n::settings_page_help(self.title());
         };
         self.row_help(&r)
     }
 
     fn row_help(&self, r: &Row) -> String {
-        let when = match r.when {
-            When::Now => "",
-            When::NextZone => " Takes effect at the next zone load.",
-            When::Restart => " Takes effect on restart.",
-        };
+        let when = super::i18n::when_note(r.when == When::NextZone, r.when == When::Restart);
         let warn = if self.warns(r) { format!("{WARNING} ") } else { String::new() };
         let why = match r.val {
             Val::MaterialMaps if !crate::material::gpu_supported() => {
@@ -1934,7 +1953,7 @@ impl SettingsUi {
             },
             _ => String::new(),
         };
-        format!("{warn}{}{when}{why}", r.help)
+        format!("{warn}{}{when}{why}", super::i18n::tr(&r.help))
     }
 
     pub fn title(&self) -> &'static str {
@@ -1964,16 +1983,19 @@ impl SettingsUi {
 
     fn vrow(&self, r: &Row) -> VRow {
         let ctl = match Self::ctl(r) {
-            Ctl::Buttons(_) if actions(r) => VCtl::Actions(r.choices.iter().map(|c| c.1.clone()).collect()),
-            Ctl::Buttons(_) => {
-                VCtl::Buttons(r.choices.iter().map(|c| (c.1.to_string(), c.0 == self.get(r.val))).collect())
+            Ctl::Buttons(_) if actions(r) => {
+                VCtl::Actions(r.choices.iter().map(|c| super::i18n::tr(&c.1).to_string()).collect())
             }
+            Ctl::Buttons(_) => VCtl::Buttons(
+                r.choices.iter().map(|c| (super::i18n::tr(&c.1).to_string(), c.0 == self.get(r.val))).collect(),
+            ),
             Ctl::Slider => {
                 let (n, at) = self.stops(r);
-                VCtl::Slider { n, at, shown: self.shown(r) }
+                VCtl::Slider { n, at, shown: super::i18n::tr(&self.shown(r)).to_string() }
             }
         };
-        let label = if self.warns(r) { format!("{} \u{26a0}", r.label) } else { r.label.to_string() };
+        let name = super::i18n::tr(&r.label);
+        let label = if self.warns(r) { format!("{name} \u{26a0}") } else { name.to_string() };
         VRow { label, ctl }
     }
 
@@ -2125,7 +2147,14 @@ impl SettingsUi {
         } else {
             self.rows().iter().map(|r| self.vrow(r)).collect()
         };
-        View { tabs: self.tabs(), tab: self.tab, rows, row: self.row, col: self.col, help: plain(&self.help()) }
+        View {
+            tabs: self.tabs().into_iter().map(|t| super::i18n::tr(&t).to_string()).collect(),
+            tab: self.tab,
+            rows,
+            row: self.row,
+            col: self.col,
+            help: plain(&self.help()),
+        }
     }
 
     /// The modern layer's mouse: page `t`.
@@ -3156,5 +3185,24 @@ mod tests {
         assert_eq!(ui.mods_rows(false).0.iter().map(|r| r.0.as_str()).collect::<String>(), "bc");
         assert!(ui.mod_move(0, false));
         assert_eq!(names(&ui), "cab");
+    }
+
+    #[test]
+    fn language_setting_roundtrip_and_visibility() {
+        let mut c = Config::default();
+        let mut ui = SettingsUi::open(&c, [1280, 800]);
+        assert_eq!(ui.get(Val::Language), 1);
+        for (idx, code) in [(0u32, "ja"), (2, "de"), (3, "fr"), (1, "en")] {
+            ui.set(Val::Language, idx);
+            assert_eq!(ui.get(Val::Language), idx);
+            ui.s.store(&mut c);
+            assert_eq!(c.language, code);
+        }
+        // タイトル画面（in_game = false）では Language が表示され、UI Setup は除外されること。
+        for modern in [false, true] {
+            let labels = SettingsUi::all_labels(false, modern);
+            assert!(labels.contains(&"Language"), "modern={modern}: Language が見つからない");
+            assert!(!labels.contains(&"UI Setup"), "modern={modern}: UI Setup が含まれている");
+        }
     }
 }

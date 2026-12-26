@@ -72,6 +72,7 @@ mod gamepad_sdl;
 #[cfg(any(windows, test))]
 mod gamepad_xinput;
 mod hudtop;
+pub(crate) mod i18n;
 mod input;
 mod iteminfo;
 mod items;
@@ -1053,14 +1054,14 @@ fn login_window(
     // The modern layer's form is half again as large (its text sized to the fields), times the monitor's scale, up to
     // what fits.
     let f = if modern.is_some() { (1.5 * monitor_scale).min(0.4 * sh / base_h).max(1.5) } else { 1.0 };
-    const CAPTION: &str = "Remember password";
-    const TRUST: &str = "Trust this computer";
-    const UPD: &str = "Update";
-    let check_w = lu.text_width(&format!("\u{25a1} {CAPTION}")) + 4.0;
-    let trust_w = lu.text_width(&format!("\u{25a1} {TRUST}")) + 4.0;
+    let caption: &'static str = i18n::tr_static("Remember password");
+    let trust_cap: &'static str = i18n::tr_static("Trust this computer");
+    let upd_cap: &'static str = i18n::tr_static("Update");
+    let check_w = lu.text_width(&format!("\u{25a1} {caption}")) + 4.0;
+    let trust_w = lu.text_width(&format!("\u{25a1} {trust_cap}")) + 4.0;
     // The one-time code beside Trust this computer: as wide as a code or its hint.
     let code_w = lu.text_width("00000000").max(lu.text_width(fields[n - 1].hint)) + 12.0;
-    let upd_w = (lu.label_width(UPD) + 14.0).max(88.0);
+    let upd_w = (lu.label_width(upd_cap) + 14.0).max(88.0);
     // Room for Update beside the box whether it shows or not, so nothing moves when it appears.
     let (ww, wh) = (
         380.0f32.max(148.0 + check_w + 8.0 + upd_w + 16.0).max(148.0 + code_w + 16.0 + trust_w + 16.0) * f,
@@ -1079,8 +1080,9 @@ fn login_window(
     let trust_rect = [wx + (148.0 + code_w + 16.0) * f, row(n - 1), trust_w * f, 18.0 * f];
     let ay = row(n + 1) + 6.0 * f;
     // Config-page buttons (88 px, wider for a longer caption), centred 24 px apart.
-    const ACTIONS: [&str; 3] = ["Log in", "Create account", "Exit"];
-    let widths = ACTIONS.map(|a| ((lu.label_width(a) + 14.0).max(88.0) * f).round());
+    let actions: [&'static str; 3] =
+        [i18n::tr_static("Log in"), i18n::tr_static("Create account"), i18n::tr_static("Exit")];
+    let widths = actions.map(|a| ((lu.label_width(a) + 14.0).max(88.0) * f).round());
     let mut bx = (wx + (ww - widths.iter().sum::<f32>() - 48.0 * f) / 2.0).round();
     let arects = [0, 1, 2].map(|k| {
         let r = [bx, ay, widths[k], 16.0 * f];
@@ -1092,12 +1094,13 @@ fn login_window(
     let filled = fields[..n - 1].iter().all(|x| !x.text.trim().is_empty());
     let enabled = [filled, filled && !playonline, true];
     // Two-factor (also needing them) under the labels, on the box's row.
-    const TF: &str = "Account";
-    const CAT: &str = "Catalogue";
-    let tf_rect = (!playonline)
-        .then(|| [wx + 16.0 * f, row(check) + 1.0 * f, ((lu.label_width(TF) + 14.0).max(88.0) * f).round(), 16.0 * f]);
+    let tf_cap: &'static str = i18n::tr_static("Account");
+    let cat_cap: &'static str = i18n::tr_static("Catalogue");
+    let tf_rect = (!playonline).then(|| {
+        [wx + 16.0 * f, row(check) + 1.0 * f, ((lu.label_width(tf_cap) + 14.0).max(88.0) * f).round(), 16.0 * f]
+    });
     // Catalogue on the right of the Remember-password row (Update sits further right when shown).
-    let cat_w = (!playonline).then(|| ((lu.label_width(CAT) + 14.0).max(88.0) * f).round());
+    let cat_w = (!playonline).then(|| ((lu.label_width(cat_cap) + 14.0).max(88.0) * f).round());
     let cat_rect = cat_w.map(|w| [wx + ww - 16.0 * f - w, row(check) + 1.0 * f, w, 16.0 * f]);
     let upd_rect = update.then(|| {
         let w = (upd_w * f).round();
@@ -1361,19 +1364,20 @@ fn login_window(
         status
     } else if let Some((i, _)) = *combo {
         if fields[i].read_only {
-            "Enter: use it. Escape: close."
+            i18n::tr("Enter: use it. Escape: close.")
         } else {
-            "Enter: use it. Delete: forget it and its password. Escape: close."
+            i18n::tr("Enter: use it. Delete: forget it and its password. Escape: close.")
         }
     } else if playonline && *focus == first + 1 {
-        "Square Enix accounts are made on Square Enix's website."
+        i18n::tr("Square Enix accounts are made on Square Enix's website.")
     } else if *focus == upd {
-        "Update the game files or vana-client."
+        i18n::tr("Update the game files or vana-client.")
     } else if *focus == trust_at {
-        "With two-factor sign-in: log in once with the code, then this computer needs none until the server stops \
-         trusting it."
+        i18n::tr(
+            "With two-factor sign-in: log in once with the code, then this computer needs none until the server stops trusting it.",
+        )
     } else if *focus == cat {
-        "Set the GitHub repository for this server's mod and DAT catalogue."
+        i18n::tr("Set the GitHub repository for this server's mod and DAT catalogue.")
     } else if *focus >= first
         && !(if *focus == twofa {
             filled
@@ -1384,27 +1388,38 @@ fn login_window(
         })
     {
         if playonline {
-            "Enter the PlayOnline ID and password and the Square Enix ID and password first."
+            i18n::tr("Enter the PlayOnline ID and password and the Square Enix ID and password first.")
         } else {
-            "Enter the server, account name and password first."
+            i18n::tr("Enter the server, account name and password first.")
         }
     } else if *focus < n && !fields[*focus].help.is_empty() {
         fields[*focus].help
     } else {
         match *focus {
-            f if f == check => "Keep the passwords on this computer, encrypted, and fill them in next time.",
-            f if f == twofa => {
-                "Change this account's password, or turn two-factor sign-in (a code from an authenticator app) on or off."
+            f if f == check => i18n::tr("Keep the passwords on this computer, encrypted, and fill them in next time."),
+            f if f == twofa => i18n::tr(
+                "Change this account's password, or turn two-factor sign-in (a code from an authenticator app) on or off.",
+            ),
+            f if f == first => i18n::tr("Log in with this account."),
+            f if f == first + 1 => {
+                i18n::tr("Create a new account on this server with the account name and password above.")
             }
-            f if f == first => "Log in with this account.",
-            f if f == first + 1 => "Create a new account on this server with the account name and password above.",
-            f if f == first + 2 => "Exit the game.",
-            _ => "Enter your account information to log in.",
+            f if f == first + 2 => i18n::tr("Exit the game."),
+            _ => i18n::tr("Enter your account information to log in."),
         }
     };
     let slots = lu.title_with(sw, sh, None, 0, [true; 5], 0, None, true, modern.is_some());
     let help_colour = if help_over.is_some() || busy || status.is_empty() { WHITE } else { YELLOW };
-    let shown = |x: &LoginField| if x.secret { "*".repeat(x.text.chars().count()) } else { x.text.clone() };
+    let show_opt = |i: usize, o: &str| if fields[i].read_only { i18n::tr(o).to_string() } else { o.to_string() };
+    let shown = |x: &LoginField| {
+        if x.secret {
+            "*".repeat(x.text.chars().count())
+        } else if x.read_only {
+            i18n::tr(&x.text).to_string()
+        } else {
+            x.text.clone()
+        }
+    };
     // Modern: the layer draws the form on these rects (its mouse stays this one's) and the help bar.
     if let Some(out) = modern {
         lu.modern_help = Some((help.to_string(), help_colour));
@@ -1421,17 +1436,17 @@ fn login_window(
                         .iter()
                         .take(COMBO_ROWS)
                         .enumerate()
-                        .map(|(k, o)| (list_row(i, k), o.clone()))
+                        .map(|(k, o)| (list_row(i, k), show_opt(i, o)))
                         .collect(),
                     c,
                 )
             }),
-            check: (check_rect, CAPTION, *remember),
-            trust: trust.as_deref().map(|t| (trust_rect, TRUST, *t)),
-            buttons: (0..3).map(|k| (arects[k], ACTIONS[k], enabled[k])).collect(),
-            twofa: tf_rect.map(|r| (r, TF, filled)),
-            catalogue: cat_rect.map(|r| (r, CAT)),
-            update: upd_rect.map(|r| (r, UPD)),
+            check: (check_rect, caption, *remember),
+            trust: trust.as_deref().map(|t| (trust_rect, trust_cap, *t)),
+            buttons: (0..3).map(|k| (arects[k], actions[k], enabled[k])).collect(),
+            twofa: tf_rect.map(|r| (r, tf_cap, filled)),
+            catalogue: cat_rect.map(|r| (r, cat_cap)),
+            update: upd_rect.map(|r| (r, upd_cap)),
             focus: *focus,
             busy,
         });
@@ -1458,9 +1473,9 @@ fn login_window(
         }
     }
     let boxed = |on: bool, caption: &str| format!("{} {caption}", if on { '\u{25a0}' } else { '\u{25a1}' });
-    lu.text(&boxed(*remember, CAPTION), check_rect[0], check_rect[1] + 1.0, 0, if busy { GREY } else { WHITE });
+    lu.text(&boxed(*remember, caption), check_rect[0], check_rect[1] + 1.0, 0, if busy { GREY } else { WHITE });
     if let Some(t) = trust.as_deref() {
-        lu.text(&boxed(*t, TRUST), trust_rect[0], trust_rect[1] + 1.0, 0, if busy { GREY } else { WHITE });
+        lu.text(&boxed(*t, trust_cap), trust_rect[0], trust_rect[1] + 1.0, 0, if busy { GREY } else { WHITE });
     }
     // As the Config pages' buttons: the selected one gold (0x80805020) one pixel up-left, the hand over it last;
     // disabled grey.
@@ -1470,13 +1485,13 @@ fn login_window(
     }
     let all = arects
         .iter()
-        .zip(ACTIONS)
+        .zip(actions)
         .zip(enabled)
         .enumerate()
         .map(|(k, ((r, a), e))| (first + k, *r, a, e))
-        .chain(tf_rect.map(|r| (twofa, r, TF, filled)))
-        .chain(cat_rect.map(|r| (cat, r, CAT, true)))
-        .chain(upd_rect.map(|r| (upd, r, UPD, true)));
+        .chain(tf_rect.map(|r| (twofa, r, tf_cap, filled)))
+        .chain(cat_rect.map(|r| (cat, r, cat_cap, true)))
+        .chain(upd_rect.map(|r| (upd, r, upd_cap, true)));
     for (i, r, name, on_ok) in all {
         let on = *focus == i && !busy;
         let d = if on { -1.0 } else { 0.0 };
@@ -1498,7 +1513,7 @@ fn login_window(
     if let Some((i, c)) = *combo {
         for (k, o) in fields[i].options.iter().take(COMBO_ROWS).enumerate() {
             let r = list_row(i, k);
-            let shown = fit_tail(lu, o, r[2] - 10.0);
+            let shown = fit_tail(lu, &show_opt(i, o), r[2] - 10.0);
             lu.combo_row(r, &shown, k == c);
         }
         let r = list_row(i, c);
@@ -16217,11 +16232,11 @@ impl App {
                         "The Square Enix ID. Left / Right or Alt+Down: IDs used before.",
                     );
                     let field = |label, text, secret, hint, help| LoginField {
-                        label,
+                        label: i18n::tr_static(label),
                         text,
                         secret,
-                        hint,
-                        help,
+                        hint: i18n::tr_static(hint),
+                        help: i18n::tr_static(help),
                         options: Vec::new(),
                         read_only: false,
                     };
@@ -16888,7 +16903,7 @@ impl App {
                             if modern_title {
                                 let buttons: Vec<([f32; 4], &str, bool, bool)> = rects
                                     .iter()
-                                    .map(|&(m, r)| (r, ITEMS[m].0, m == *menu && !window_over, enabled[m]))
+                                    .map(|&(m, r)| (r, i18n::tr(ITEMS[m].0), m == *menu && !window_over, enabled[m]))
                                     .collect();
                                 let mo = self.modern.get_or_insert_with(|| modern::Modern::new(ctx));
                                 mo.title_buttons(
@@ -16904,10 +16919,10 @@ impl App {
                                     self.notes_ui.as_ref().map(|n| n.help()).unwrap_or_default()
                                 }
                                 // Modern: the Config panel has its help line.
-                                (_, Some(_)) if modern_title => ITEMS[3].1.to_string(),
+                                (_, Some(_)) if modern_title => i18n::tr(ITEMS[3].1).to_string(),
                                 (Some(s), _) => s.help(),
                                 (None, Some(c)) => match c.focus() {
-                                    Some((_, configui::SETTINGS)) => configui::SETTINGS_HELP.to_string(),
+                                    Some((_, configui::SETTINGS)) => i18n::tr(configui::SETTINGS_HELP).to_string(),
                                     // lobyhelp ids 0x24.. (FUN_10236b40) -> group 8 0xf5..0x101 by child.
                                     Some((_, child)) => {
                                         let id = match child {
@@ -16920,7 +16935,7 @@ impl App {
                                     }
                                     None => String::new(),
                                 },
-                                _ => ITEMS[*menu].1.to_string(),
+                                _ => i18n::tr(ITEMS[*menu].1).to_string(),
                             };
                             if modern_title {
                                 let mo = self.modern.get_or_insert_with(|| modern::Modern::new(ctx));
@@ -22565,6 +22580,8 @@ fn minus_pressed(events: &[egui::Event]) -> bool {
 }
 
 pub fn run(cfg: Config, drive: Drive) -> Result<()> {
+    // タイトル・ログイン画面から設定言語を適用する。
+    crate::dat::lang::set(cfg.client_language());
     if desktop::supported()
         && let Err(e) = desktop::settle()
     {
