@@ -8,6 +8,9 @@ use std::collections::HashMap;
 
 pub const MENU_US: u32 = 39542;
 pub const LOBBY_US: u32 = 39541;
+/// 日本語版メニュー DAT（FFXiMain 言語テーブル ja スロット 0 / 1）。
+pub const MENU_JP: u32 = 39532;
+pub const LOBBY_JP: u32 = 39533;
 /// Window frame styles 1..8 (config "window type"): FFXiMain loads file 14 + style (FUN_10159a70).
 pub const WINDOW_STYLE_BASE: u32 = 14;
 /// Icon images ("menu    magiconw", lobycwin's "menu    ustats"), resident from startup (FUN_10010080 loads 0x9a7f).
@@ -20,11 +23,17 @@ pub const MAP_BACKDROP: u32 = 53442;
 /// FUN_101cc620(0x5c) at UI start).
 pub const MAZE_UI: u32 = 92;
 
+/// ロビー UI ファイルが参照する付随ファイル一覧（指定メニュー DAT を使用）。
+pub fn companions_with(menu_id: u32) -> [u32; 4] {
+    [menu_id, WINDOW_STYLE_BASE, ICONS, ICONS2]
+}
+
 /// Files whose images a UI file's sprites also draw from.
 pub fn companions(id: u32) -> &'static [u32] {
     match id {
         LOBBY_US => &[MENU_US, WINDOW_STYLE_BASE, ICONS, ICONS2],
-        MENU_US => &[WINDOW_STYLE_BASE],
+        LOBBY_JP => &[MENU_JP, WINDOW_STYLE_BASE, ICONS, ICONS2],
+        MENU_US | MENU_JP => &[WINDOW_STYLE_BASE],
         _ => &[],
     }
 }
@@ -43,6 +52,19 @@ pub fn lang_lib(name: &str) -> Option<&'static str> {
         "menu    key1top" => Some("menu    key1topu"),
         // Layouts name the PS2 library; FUN_10118090 renames lobbyps2 to lobbywin on load.
         "menu    lobbyps2" => Some("menu    lobbywin"),
+        _ => None,
+    }
+}
+
+/// 言語版ごとのスプライトライブラリ名を双方向で解決する（JP/US のどちらの DAT でも既存呼び出しが動作するようにする）。
+pub fn lib_alias(name: &str) -> Option<&'static str> {
+    match name {
+        "menu    frames" => Some("menu    framesus"),
+        "menu    framesus" => Some("menu    frames"),
+        "menu    key1top" => Some("menu    key1topu"),
+        "menu    key1topu" => Some("menu    key1top"),
+        "menu    lobbyps2" => Some("menu    lobbywin"),
+        "menu    lobbywin" => Some("menu    lobbyps2"),
         _ => None,
     }
 }
@@ -505,8 +527,10 @@ impl UiFile {
     /// keeps it, as `menu` does.
     pub fn lib(&self, name: &str) -> Option<&SpriteLib> {
         let name = name.trim_end().to_ascii_lowercase();
-        let name = lang_lib(&name).unwrap_or(&name);
-        self.libs.iter().find(|l| l.name == name)
+        self.libs
+            .iter()
+            .find(|l| l.name == name)
+            .or_else(|| lib_alias(&name).and_then(|alt| self.libs.iter().find(|l| l.name == alt)))
     }
 
     /// A layout by name; a name padded to 16 bytes ("menu    mogdoor ") finds the trimmed one as norm_name keeps it.
@@ -802,6 +826,21 @@ mod tests {
         assert!(ui.lib("MENU    Yubi    ").is_some());
         assert_eq!(ui.lib("menu    frames  ").map(|l| l.name.as_str()), Some("menu    framesus"));
         assert!(ui.lib("menu    yub").is_none());
+    }
+
+    /// JP 相当のライブラリ（frames / key1top）に対して US 名（framesus / key1topu）でも解決できることを確認する。
+    #[test]
+    fn lib_alias_resolves_jp_and_us_both_ways() {
+        let lib = |name: &str| SpriteLib { name: name.into(), textures: Vec::new(), sprites: Vec::new() };
+        let jp = UiFile {
+            libs: vec![lib("menu    frames"), lib("menu    key1top"), lib("menu    lobbyps2")],
+            ..Default::default()
+        };
+        assert_eq!(jp.lib("menu    framesus").map(|l| l.name.as_str()), Some("menu    frames"));
+        assert_eq!(jp.lib("menu    frames  ").map(|l| l.name.as_str()), Some("menu    frames"));
+        assert_eq!(jp.lib("menu    key1topu").map(|l| l.name.as_str()), Some("menu    key1top"));
+        assert_eq!(jp.lib("menu    lobbywin").map(|l| l.name.as_str()), Some("menu    lobbyps2"));
+        assert_eq!(companions_with(MENU_JP), [MENU_JP, WINDOW_STYLE_BASE, ICONS, ICONS2]);
     }
 
     /// Needs the installed game; skipped without it.
