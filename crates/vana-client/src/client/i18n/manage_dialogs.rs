@@ -368,8 +368,8 @@ fn widescan_count_for(lang: Lang, shown: usize, filtered_total: Option<usize>) -
     match (lang, filtered_total) {
         (Lang::Ja, Some(all)) => format!("広域スキャン ({shown} / {all})"),
         (Lang::Ja, None) => format!("広域スキャン ({shown})"),
-        (Lang::En, Some(all)) => format!("Wide Scan ({shown} of {all})"),
-        (Lang::En, None) => format!("Wide Scan ({shown})"),
+        (_, Some(all)) => format!("Wide Scan ({shown} of {all})"),
+        (_, None) => format!("Wide Scan ({shown})"),
     }
 }
 
@@ -509,8 +509,8 @@ fn gm_tag_for(lang: Lang, danger: bool, level: u8) -> String {
     match (lang, danger) {
         (Lang::Ja, true) => format!("危険 · GM {level}"),
         (Lang::Ja, false) => format!("GM {level}"),
-        (Lang::En, true) => format!("Danger · GM {level}"),
-        (Lang::En, false) => format!("GM {level}"),
+        (_, true) => format!("Danger · GM {level}"),
+        (_, false) => format!("GM {level}"),
     }
 }
 

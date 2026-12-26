@@ -1946,7 +1946,7 @@ impl SettingsUi {
                     .to_string()
             }
             Val::Upscaler => match (crate::render::upscale::status(1), crate::render::upscale::status(2)) {
-                (Err(e), _) => super::i18n::upscaler_unavailable(e),
+                (Err(e), _) => super::i18n::upscaler_unavailable(&e),
                 (Ok(()), Err(e)) => format!(" {e}."),
                 _ => String::new(),
             },
@@ -2648,8 +2648,8 @@ impl SettingsUi {
                 super::i18n::mod_last_install_failed(&m.and_then(|m| m.error.clone()).unwrap_or_default())
             }
             Some(i) if i < n && self.lua_page() => match self.mod_update(i) {
-                Some(v) if self.col >= 2 => super::i18n::mod_classic_update_help(v),
-                Some(v) => super::i18n::mod_classic_version_out(v),
+                Some(v) if self.col >= 2 => super::i18n::mod_classic_update_help(&v),
+                Some(v) => super::i18n::mod_classic_version_out(&v),
                 None => super::i18n::tr("A Lua mod: ON / OFF. Takes effect at the next login.").into(),
             },
             Some(i) if i < n => super::i18n::mod_classic_dat_pack_help(i + 1, n),
