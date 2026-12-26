@@ -4,6 +4,7 @@
 
 use super::super::World;
 use super::super::game_ui::GameUi;
+use super::super::i18n;
 use super::super::items::ItemCache;
 use super::super::post::{self, Look, SendPart, SlotLook};
 use super::craft::{button, caption, count_row, list, money_row, tile};
@@ -86,7 +87,7 @@ fn receive(
     mouse.click = got;
     ui.add_space(8.0);
     if let Some(name) = sender {
-        let label = gu.item_msg(9, 0x33).unwrap_or_else(|| "Sender:".into());
+        let label = gu.item_msg(9, 0x33).unwrap_or_else(|| i18n::tr("Sender:").into());
         ui.label(egui::RichText::new(format!("{label} {name}")).size(m.theme.ui).color(m.theme.color("gold")));
     }
     if let Some(p2) = post2 {
@@ -144,7 +145,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
     let gil = crate::inventory::gil_text(w.inv.gil() as i64);
     match &v {
         Look::Recv { slots: s, cursor, post2, no_return, sender, busy } => {
-            let title = gu.focus_text(POST1, 0)[1].clone().unwrap_or_else(|| "Delivery Box".into());
+            let title = gu.focus_text(POST1, 0)[1].clone().unwrap_or_else(|| i18n::tr("Delivery Box").into());
             p.panel(
                 "window",
                 Some(Title { icon: Some("icons/mog_house"), text: &title, note: Some(&gil), name: false }),
@@ -161,7 +162,9 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                     );
                     if *busy {
                         ui.label(
-                            egui::RichText::new("Please wait...").size(m.theme.small).color(m.theme.color("muted")),
+                            egui::RichText::new(i18n::tr("Please wait..."))
+                                .size(m.theme.small)
+                                .color(m.theme.color("muted")),
                         );
                     }
                 },
@@ -185,7 +188,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
             money,
             busy,
         } => {
-            let title = gu.title_msg(if *cancel { 0x11 } else { 0x10 }).unwrap_or_else(|| "Send".into());
+            let title = gu.title_msg(if *cancel { 0x11 } else { 0x10 }).unwrap_or_else(|| i18n::tr("Send").into());
             let wide = *part == SendPart::List;
             let width = GRID_W + GAP + SIDE_W + 44.0 + if wide { LIST_W + 16.0 } else { 0.0 };
             let can = free && (!busy || *part == SendPart::Recipient);
@@ -230,7 +233,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                         let first = if *dl_mode == 2 { 56 } else { 53 };
                         for (k, sprite, d) in [(2u16, first, "OK"), (3, 59, "Cancel")] {
                             let t = m.caption(gu, "menu    keytops3", sprite).unwrap_or_else(|| d.to_string());
-                            if button(ui, m, &t, 90.0, on && *dl_cursor == k, !on) && can {
+                            if button(ui, m, i18n::tr(&t), 90.0, on && *dl_cursor == k, !on) && can {
                                 mouse.click = Some(k);
                             }
                         }

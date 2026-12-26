@@ -5,7 +5,7 @@
 
 use super::super::items::{self as gitems, SortWin, Sub, Win};
 use super::super::scrollbar::{Msg, Owner};
-use super::super::{World, iteminfo};
+use super::super::{World, i18n, iteminfo};
 use super::{Panels, Title, chat, lists};
 use crate::inventory::{TINT_WHITE, VISIBLE_ROWS};
 use egui::{Align2, Color32, FontFamily, FontId, Rect, Sense, Ui, pos2, vec2};
@@ -36,7 +36,7 @@ pub(super) fn bazaar_price(w: &World, container: u8, index: u8) -> Option<u32> {
 
 /// The "Bazaar 1,000 G" tag ending at `right` on a row's middle `cy` (ours: retail shows nothing); its left.
 pub(super) fn bazaar_tag(ui: &Ui, m: &super::Modern, right: f32, cy: f32, price: u32) -> f32 {
-    let label = format!("Bazaar {} G", crate::inventory::gil_text(price as i64));
+    let label = i18n::bazaar_price_tag(&crate::inventory::gil_text(price as i64));
     let f = FontId::new(m.theme.small - 2.0, FontFamily::Name(super::STRONG.into()));
     let tw = ui.fonts_mut(|fo| fo.layout_no_wrap(label.clone(), f.clone(), Color32::WHITE).size().x);
     let tag = Rect::from_min_max(pos2(right - tw - 10.0, cy - 9.0), pos2(right, cy + 9.0));
@@ -109,7 +109,7 @@ fn list(p: &mut Panels, w: &mut World) {
     let mut mouse = Mouse::default();
     let search = lists::search_hits(p, w);
     let mut found = lists::Mouse::default();
-    let title = Title { icon: None, text: "Items", note: (!direct).then_some(note.as_str()), name: false };
+    let title = Title { icon: None, text: i18n::tr("Items"), note: (!direct).then_some(note.as_str()), name: false };
     p.panel("window", Some(title), 380.0, |ui| {
         if let Some((text, sel, hits, icons)) = &search {
             found = lists::search_rows(ui, m, w, icons, text, *sel, hits);
@@ -120,7 +120,7 @@ fn list(p: &mut Panels, w: &mut World) {
                 ui.spacing_mut().item_spacing.x = 6.0;
                 for (child, label) in [(1u16, "Auto-sort"), (2, "Manual Sort"), (3, "Recycle Bin")] {
                     let lit = sort.is_some_and(|s| s.cursor == child) || (child == 2 && manual.is_some());
-                    if button(ui, m, label, lit, sub.is_some()) {
+                    if button(ui, m, i18n::tr(label), lit, sub.is_some()) {
                         mouse.sort = Some(child);
                     }
                 }
@@ -129,12 +129,12 @@ fn list(p: &mut Panels, w: &mut World) {
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
                     ui.label(
-                        egui::RichText::new(msg(0x0c, 0x3d, "Sort items?"))
+                        egui::RichText::new(msg(0x0c, 0x3d, i18n::tr("Sort items?")))
                             .size(m.theme.small)
                             .color(m.theme.color("muted")),
                     );
                     for (answer, label) in [(true, "Yes"), (false, "No")] {
-                        if button(ui, m, label, yes == answer, false) {
+                        if button(ui, m, i18n::tr(label), yes == answer, false) {
                             mouse.ask = Some(answer);
                         }
                     }
@@ -144,7 +144,7 @@ fn list(p: &mut Panels, w: &mut World) {
         }
         let top = ui.cursor().min;
         if rows.is_empty() {
-            ui.label(egui::RichText::new("No items.").size(m.theme.ui).color(m.theme.color("muted")));
+            ui.label(egui::RichText::new(i18n::tr("No items.")).size(m.theme.ui).color(m.theme.color("muted")));
         }
         // Vana Client: the usable list names each bag above its rows (and the top row's bag), once it lists more than one.
         let headed = direct && shown.windows(2).any(|p| p[0].0 != p[1].0);
@@ -152,7 +152,7 @@ fn list(p: &mut Panels, w: &mut World) {
             if headed && (k == 0 || shown[scroll + k - 1].0 != *c) {
                 ui.add_space(if k == 0 { 0.0 } else { 4.0 });
                 ui.label(
-                    egui::RichText::new(super::super::textcmd::bag_name(*c))
+                    egui::RichText::new(i18n::tr(&super::super::textcmd::bag_name(*c)))
                         .size(m.theme.small)
                         .color(m.theme.color("muted")),
                 );
@@ -232,25 +232,27 @@ fn list(p: &mut Panels, w: &mut World) {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 6.0;
                     for (c, label) in [(1u16, "Use"), (2, "Drop")] {
-                        if button(ui, m, label, child == c, !on[c as usize - 1]) {
+                        if button(ui, m, i18n::tr(label), child == c, !on[c as usize - 1]) {
                             mouse.iuse = Some(c);
                         }
                     }
                 });
                 if use_bazaar {
-                    ui.label(egui::RichText::new(BAZAAR_NOTE).size(m.theme.small).color(m.theme.color("gold")));
+                    ui.label(
+                        egui::RichText::new(i18n::tr(BAZAAR_NOTE)).size(m.theme.small).color(m.theme.color("gold")),
+                    );
                 }
             }
             Some(Sub::Drop { yes, .. }) => {
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
                     ui.label(
-                        egui::RichText::new(msg(0x0c, 0x3e, "Dispose of item?"))
+                        egui::RichText::new(msg(0x0c, 0x3e, i18n::tr("Dispose of item?")))
                             .size(m.theme.small)
                             .color(m.theme.color("muted")),
                     );
                     for (answer, label) in [(true, "Yes"), (false, "No")] {
-                        if button(ui, m, label, yes == answer, false) {
+                        if button(ui, m, i18n::tr(label), yes == answer, false) {
                             mouse.drop = Some(answer);
                         }
                     }

@@ -2,12 +2,17 @@
 //! `config.json` の `language`（`dat::lang::client()`）が `Lang::Ja` のときに日本語を返す。
 
 mod combat_chat;
+mod items_econ;
 
 use crate::dat::items::Lang;
 
 pub use combat_chat::{
     chat_empty_tab, chat_found_lines, cmd_hint_page, out_of_range_label, palette_item_note, range_label,
     search_more_hits, target_dist_label,
+};
+pub use items_econ::{
+    auction_bazaar_unlisted, bazaar_price_tag, equip_bag_note, loot_best, loot_short_lot, loot_your_lot,
+    shop_confirm_bazaar, shop_confirm_buy, shop_confirm_sell, storage_move_qty, storage_moving,
 };
 
 /// 現在のクライアント言語が日本語かどうか。
@@ -109,7 +114,7 @@ pub fn when_note(next_zone: bool, restart: bool) -> &'static str {
 
 /// 英語原文に対する日本語訳テーブル。
 fn ja_str(en: &str) -> Option<&'static str> {
-    core_ja_str(en).or_else(|| combat_chat::ja_str(en))
+    core_ja_str(en).or_else(|| combat_chat::ja_str(en)).or_else(|| items_econ::ja_str(en))
 }
 
 /// 主要メニュー・設定・共通 UI の日本語訳テーブル。

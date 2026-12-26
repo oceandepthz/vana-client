@@ -10,6 +10,7 @@
 //! the send gate (one a second) where retail would drop it.
 
 use super::super::World;
+use super::super::i18n;
 use super::super::items::{self as gitems, Pending, Qty, SortW, Storage, Waiting, Win};
 use super::{Panels, Title};
 use crate::audio::Ui as Se;
@@ -139,7 +140,7 @@ pub(in crate::client) fn search_rows(w: &World) -> Vec<super::super::listsearch:
                     Some(_) => tint(w, &b, true, c, gitems::INVENTORY, &s) == TINT_DIM,
                     None => target(w, &b, &open, &s).is_none(),
                 };
-            let name = bag.map_or("Inventory", |o| BAGS[o].0);
+            let name = i18n::tr(bag.map_or("Inventory", |o| BAGS[o].0));
             let note = if s.count > 1 { format!("{name} · {}", s.count) } else { name.to_string() };
             super::super::listsearch::Entry::item(w, s.id).note(note).dim(dim)
         })
@@ -300,10 +301,10 @@ pub fn draw(p: &mut Panels, w: &mut World) {
     let manual_held = b.manual.and_then(|(side, h)| h.map(|i| (side, b.held_part, i)));
     let mut mouse = Mouse::default();
     let mut found = super::lists::found(p, w, "storage");
-    let bag_title = format!("{}  {used} / {room}", BAGS[g].0);
-    let inv_title = format!("Inventory  {} / {inv_room}", inv.len());
-    p.panel("window", Some(Title { icon: Some("icons/mog_safe"), text: "Storage", note: b.read_only.then_some("Away from the moogle"), name: false }), 720.0, |ui| {
-        let labels: Vec<&str> = tabs.iter().map(|&k| BAGS[k].0).collect();
+    let bag_title = format!("{}  {used} / {room}", i18n::tr(BAGS[g].0));
+    let inv_title = format!("{}  {} / {inv_room}", i18n::tr("Inventory"), inv.len());
+    p.panel("window", Some(Title { icon: Some("icons/mog_safe"), text: i18n::tr("Storage"), note: b.read_only.then_some(i18n::tr("Away from the moogle")), name: false }), 720.0, |ui| {
+        let labels: Vec<&str> = tabs.iter().map(|&k| i18n::tr(BAGS[k].0)).collect();
         for (i, resp) in super::tabs::strip(ui, m, "storage tabs", &labels, tabs.iter().position(|&k| k == g), None).into_iter().enumerate() {
             if resp.clicked() {
                 mouse.bag = Some(tabs[i]);
@@ -325,7 +326,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                         ui.spacing_mut().item_spacing.x = 6.0;
                         for (child, label, on) in [(1u16, "Auto-sort", auto_on), (2, "Manual Sort", manual_on)] {
                             let s = super::kit::Btn { lit: on && !sort_off, cursor: sort_cursor == Some(child), off: sort_off };
-                            if super::kit::clicked(&super::kit::button(ui, m, label, 0.0, s), s) {
+                            if super::kit::clicked(&super::kit::button(ui, m, i18n::tr(label), 0.0, s), s) {
                                 mouse.sort = Some((bank_side, child));
                             }
                         }
@@ -374,12 +375,12 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                                 mouse.take = Some((bank_side, k, How::One));
                             }
                             if let Some(why) = whys[k] {
-                                m.tip(ui, r, name, why);
+                                m.tip(ui, r, name, i18n::tr(why));
                             }
                             ui.add_space(2.0);
                         }
                         if names.is_empty() {
-                            ui.label(egui::RichText::new("Empty.").size(m.theme.ui).color(m.theme.color("muted")));
+                            ui.label(egui::RichText::new(i18n::tr("Empty.")).size(m.theme.ui).color(m.theme.color("muted")));
                         }
                     });
                 });
@@ -403,19 +404,19 @@ pub fn draw(p: &mut Panels, w: &mut World) {
         ui.add_space(4.0);
         // How many of a stack: the other count windows' row (itemctrl's keys as buttons, OK, Cancel).
         if let (Some((q, name)), Some(gu)) = (&qty, gu) {
-            mouse.qty_key = super::craft::count_row(ui, m, gu, &format!("Move how many {name}?"), q.value, q.max);
+            mouse.qty_key = super::craft::count_row(ui, m, gu, &i18n::storage_move_qty(name), q.value, q.max);
         }
         if let Some((n, name)) = &pending {
-            ui.label(egui::RichText::new(format!("Moving {name}{}...", if *n > 1 { format!(" x{n}") } else { String::new() })).size(m.theme.small).color(m.theme.color("muted")));
+            ui.label(egui::RichText::new(i18n::storage_moving(name, *n)).size(m.theme.small).color(m.theme.color("muted")));
         } else if let Some(note) = note {
-            ui.label(egui::RichText::new(note).size(m.theme.small).color(m.theme.color("hp")));
+            ui.label(egui::RichText::new(i18n::tr(note)).size(m.theme.small).color(m.theme.color("hp")));
         } else if b.manual.is_some() {
-            ui.label(egui::RichText::new("Manual Sort: pick a row, then the row to put it at. Escape or Manual Sort ends it.").size(m.theme.small).color(m.theme.color("gold")));
+            ui.label(egui::RichText::new(i18n::tr("Manual Sort: pick a row, then the row to put it at. Escape or Manual Sort ends it.")).size(m.theme.small).color(m.theme.color("gold")));
         }
         if bazaar_held {
-            ui.label(egui::RichText::new(super::items::BAZAAR_NOTE).size(m.theme.small).color(m.theme.color("gold")));
+            ui.label(egui::RichText::new(i18n::tr(super::items::BAZAAR_NOTE)).size(m.theme.small).color(m.theme.color("gold")));
         }
-        ui.label(egui::RichText::new("Click or drag moves a stack across, right click one; Shift (or Shift+Enter) asks how many. Tab changes the bag, Num+ its sorting. Type to search every bag.").size(m.theme.small).color(m.theme.color("muted")));
+        ui.label(egui::RichText::new(i18n::tr("Click or drag moves a stack across, right click one; Shift (or Shift+Enter) asks how many. Tab changes the bag, Num+ its sorting. Type to search every bag.")).size(m.theme.small).color(m.theme.color("muted")));
     });
     if let Some(f) = found {
         f.pick(w, p.gu);
