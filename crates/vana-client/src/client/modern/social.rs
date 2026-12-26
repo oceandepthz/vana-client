@@ -28,7 +28,7 @@ fn rows(m: &super::Modern, gu: &GameUi, v: &MenuWin) -> Vec<(u16, String)> {
                 .or_else(|| gu.child_caption(v.name, e.id))
                 .or_else(|| gu.focus_text(v.name, e.id)[1].clone())
                 .unwrap_or_default();
-            (e.id, name)
+            (e.id, super::super::i18n::tr(&name).to_string())
         })
         .collect()
 }

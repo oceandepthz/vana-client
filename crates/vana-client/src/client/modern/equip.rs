@@ -6,6 +6,7 @@
 
 use super::super::World;
 use super::super::equipwin::{self, Candidate, Focus, MODERN_ROWS, Reach};
+use super::super::i18n;
 use super::super::items as gitems;
 use super::super::scrollbar::Msg;
 use super::{Panels, Title, chat, paint};
@@ -42,8 +43,8 @@ struct Mouse {
     wheel: f32,
 }
 
-/// A bag's name for the list (the wardrobes are one Mog Wardrobe, the safes one Mog Safe).
-pub(super) fn bag(c: u8) -> &'static str {
+/// かばんの英語キー（マージ対象は代表名）。
+fn bag_key(c: u8) -> &'static str {
     match c {
         0 => "Inventory",
         1 | 9 => "Mog Safe",
@@ -55,6 +56,11 @@ pub(super) fn bag(c: u8) -> &'static str {
         8 | 10..=16 => "Mog Wardrobe",
         _ => "",
     }
+}
+
+/// A bag's name for the list (the wardrobes are one Mog Wardrobe, the safes one Mog Safe).
+pub(super) fn bag(c: u8) -> &'static str {
+    i18n::tr_static(bag_key(c))
 }
 
 /// A job and its level as players write it: "WAR22" (none without a job).
@@ -94,7 +100,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
     let mono = |size: f32| FontId::monospace(size);
     let mut mouse = Mouse::default();
     let mut found = super::lists::found(p, w, "equip");
-    let title = Title { icon: None, text: "Equipment", note: Some(&gil), name: false };
+    let title = Title { icon: None, text: i18n::tr("Equipment"), note: Some(&gil), name: false };
     p.panel("window", Some(title), GRID_W + 18.0 + LIST_W, |ui| {
         persona_row(ui, m, &persona, &stats);
         ui.add_space(8.0);
@@ -152,7 +158,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                     if let Some(g) = resp.dnd_release_payload::<Gear>() {
                         mouse.drop = Some(((*g).clone(), Some(slot)));
                     }
-                    m.tip(ui, resp.rect, SLOTS[slot], "");
+                    m.tip(ui, resp.rect, i18n::tr(SLOTS[slot]), "");
                 }
                 ui.add_space(10.0);
                 // The resistances in the slots' columns, two rows of four.
@@ -184,7 +190,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                     ui.painter().text(
                         pos2(r.min.x + 6.0, r.center().y),
                         Align2::LEFT_CENTER,
-                        label,
+                        i18n::tr(label),
                         mono(m.theme.small),
                         m.theme.color("muted"),
                     );
@@ -328,24 +334,24 @@ fn list(
 ) {
     let Some(slot) = v.list_slot else {
         ui.label(
-            egui::RichText::new(SLOTS[equip_slot(v.grid)])
+            egui::RichText::new(i18n::tr(SLOTS[equip_slot(v.grid)]))
                 .size(m.theme.title)
                 .family(FontFamily::Name(super::STRONG.into()))
                 .color(m.theme.color("gold")),
         );
         ui.add_space(6.0);
-        ui.label(egui::RichText::new("Enter or click a slot to list everything you can wear there, from every bag. Drag a piece onto a slot to put it on, or a worn one here to take it off.").size(m.theme.small).color(m.theme.color("muted")));
+        ui.label(egui::RichText::new(i18n::tr("Enter or click a slot to list everything you can wear there, from every bag. Drag a piece onto a slot to put it on, or a worn one here to take it off.")).size(m.theme.small).color(m.theme.color("muted")));
         return;
     };
     ui.horizontal(|ui| {
         ui.label(
-            egui::RichText::new(SLOTS[slot])
+            egui::RichText::new(i18n::tr(SLOTS[slot]))
                 .size(m.theme.title)
                 .family(FontFamily::Name(super::STRONG.into()))
                 .color(m.theme.color("gold")),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let note = if v.pending { "Moving to the inventory..." } else { "" };
+            let note = if v.pending { i18n::tr("Moving to the inventory...") } else { "" };
             ui.label(egui::RichText::new(note).size(m.theme.small).color(m.theme.color("muted")));
             ui.label(egui::RichText::new(v.rows.len().to_string()).size(m.theme.small).color(m.theme.color("muted")));
         });
@@ -354,7 +360,11 @@ fn list(
     let top = ui.cursor().min;
     let list_on = v.focus == Focus::List;
     if v.rows.is_empty() {
-        ui.label(egui::RichText::new("Nothing you can wear there now.").size(m.theme.ui).color(m.theme.color("muted")));
+        ui.label(
+            egui::RichText::new(i18n::tr("Nothing you can wear there now."))
+                .size(m.theme.ui)
+                .color(m.theme.color("muted")),
+        );
     }
     for (k, x) in v.rows.iter().skip(v.scroll).take(MODERN_ROWS).enumerate() {
         let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click_and_drag());
@@ -384,11 +394,11 @@ fn list(
         };
         // Where it is; out of reach, why.
         let place = match (x.worn, x.reach) {
-            (Some(s), _) if s == slot => "Equipped".to_string(),
-            (Some(s), _) => SLOTS[s].to_string(),
-            (None, Reach::Far) if !room => format!("{} (inventory full)", bag(x.c)),
-            (None, Reach::Far) if matches!(x.c, 1 | 2 | 4 | 9) => format!("{} (at the moogle)", bag(x.c)),
-            (None, Reach::Far) => format!("{} (locked)", bag(x.c)),
+            (Some(s), _) if s == slot => i18n::tr("Equipped").to_string(),
+            (Some(s), _) => i18n::tr(SLOTS[s]).to_string(),
+            (None, Reach::Far) if !room => i18n::equip_bag_note(bag_key(x.c), "inventory full"),
+            (None, Reach::Far) if matches!(x.c, 1 | 2 | 4 | 9) => i18n::equip_bag_note(bag_key(x.c), "at the moogle"),
+            (None, Reach::Far) => i18n::equip_bag_note(bag_key(x.c), "locked"),
             (None, _) => bag(x.c).to_string(),
         };
         let place_r = ui.painter().text(

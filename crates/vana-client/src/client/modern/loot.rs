@@ -2,7 +2,7 @@
 //! the best lot and its lotter), Cast Lot / Pass on the cursor's row (lootope's choices, lit while it is open), and
 //! lnowin's pass on the rest.
 
-use super::super::{World, treasure};
+use super::super::{World, i18n, treasure};
 use super::craft::button;
 use super::{Panels, Title};
 use crate::audio::Ui as Se;
@@ -51,7 +51,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
     let mut found = super::lists::found(p, w, "loot");
     p.panel(
         "loot",
-        Some(Title { icon: Some("icons/currency"), text: "Treasure Pool", note: Some(&note), name: false }),
+        Some(Title { icon: Some("icons/currency"), text: i18n::tr("Treasure Pool"), note: Some(&note), name: false }),
         W,
         |ui| {
             if super::lists::rows_or(ui, m, &mut found) {
@@ -95,11 +95,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                     FontId::proportional(m.theme.ui),
                     colour,
                 );
-                let best = match &r.high {
-                    Some((lot, who)) if !who.is_empty() => format!("Best lot {lot} ({who})"),
-                    Some((lot, _)) => format!("Best lot {lot}"),
-                    None => "No lots yet".into(),
-                };
+                let best = i18n::loot_best(r.high.as_ref().map(|(lot, who)| (*lot, who.as_str())));
                 ui.painter().with_clip_rect(clip).text(
                     pos2(text_x, rect.max.y - 12.0),
                     Align2::LEFT_CENTER,
@@ -110,9 +106,9 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                 // Our part at the right: the lot cast or passed, or on the cursor's row lootope's two choices.
                 let buttons = on && r.own_lot != -1;
                 let mine = match r.own_lot {
-                    -1 => Some(("Passed".to_string(), m.theme.color("muted"))),
+                    -1 => Some((i18n::tr("Passed").to_string(), m.theme.color("muted"))),
                     0 => None,
-                    n => Some((format!("Your lot {n}"), super::chat::colour(LOTTED.to_le_bytes()))),
+                    n => Some((i18n::loot_your_lot(n), super::chat::colour(LOTTED.to_le_bytes()))),
                 };
                 if let Some((t, c)) = mine.as_ref().filter(|_| !buttons) {
                     ui.painter().text(
@@ -134,16 +130,16 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                         b.allocate_ui(vec2(70.0, 28.0), |ui| {
                             ui.centered_and_justified(|ui| {
                                 ui.label(
-                                    egui::RichText::new(format!("Lot {}", r.own_lot))
+                                    egui::RichText::new(i18n::loot_short_lot(r.own_lot))
                                         .size(m.theme.small)
                                         .color(super::chat::colour(LOTTED.to_le_bytes())),
                                 )
                             });
                         });
-                    } else if button(&mut b, m, "Lot", 66.0, ope.is_some_and(|o| o.1 == 1), false) {
+                    } else if button(&mut b, m, i18n::tr("Lot"), 66.0, ope.is_some_and(|o| o.1 == 1), false) {
                         act = Some((row, true));
                     }
-                    if button(&mut b, m, "Pass", 66.0, ope.is_some_and(|o| o.1 == 2), false) {
+                    if button(&mut b, m, i18n::tr("Pass"), 66.0, ope.is_some_and(|o| o.1 == 2), false) {
                         act = Some((row, false));
                     }
                 }
@@ -154,7 +150,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
             }
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                if button(ui, m, "Pass on the rest", 170.0, v.done, false) {
+                if button(ui, m, i18n::tr("Pass on the rest"), 170.0, v.done, false) {
                     rest = true;
                 }
             });

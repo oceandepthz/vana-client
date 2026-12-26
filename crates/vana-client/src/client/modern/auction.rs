@@ -5,6 +5,7 @@
 use super::super::World;
 use super::super::auction::{self, Look, Pane, PaneRow};
 use super::super::game_ui::GameUi;
+use super::super::i18n;
 use super::super::items::ItemCache;
 use super::craft::{button, caption, money_row, tint};
 use super::{MenuWin, Panels, Title, social};
@@ -175,7 +176,7 @@ fn search_box(ui: &mut Ui, m: &super::Modern) -> bool {
     ui.painter().text(
         pos2(r.min.x + 32.0, r.center().y),
         Align2::LEFT_CENTER,
-        "Search the auction house",
+        i18n::tr("Search the auction house"),
         FontId::proportional(m.theme.ui),
         m.theme.color("muted"),
     );
@@ -217,7 +218,7 @@ fn pane(
                 let t = if *sales {
                     caption(gu, "menu    auc1", 3, "Sales Status")
                 } else {
-                    gu.title_msg(0x79).unwrap_or_else(|| "Bid".into())
+                    gu.title_msg(0x79).unwrap_or_else(|| i18n::tr("Bid").into())
                 };
                 heading(ui, m, &t);
                 let got = item_rows(ui, m, info, "auction list", rows, *cursor, focused, note.as_deref(), tall(ui));
@@ -227,7 +228,11 @@ fn pane(
             }
             Pane::History { item, rows, cursor, note } => {
                 let name = info.item(*item).map(|it| it.name.clone()).unwrap_or_default();
-                heading(ui, m, &format!("{}: {name}", gu.title_msg(0x77).unwrap_or_else(|| "Price History".into())));
+                heading(
+                    ui,
+                    m,
+                    &format!("{}: {name}", gu.title_msg(0x77).unwrap_or_else(|| i18n::tr("Price History").into())),
+                );
                 let got = history_rows(ui, m, rows, *cursor, focused, note.as_deref(), tall(ui));
                 if focused {
                     mouse.row = got;
@@ -243,7 +248,7 @@ fn pane(
                     rows,
                     *cursor,
                     focused,
-                    rows.is_empty().then_some("Nothing to sell."),
+                    rows.is_empty().then_some(i18n::tr("Nothing to sell.")),
                     tall(ui),
                 );
                 if focused {
@@ -251,11 +256,7 @@ fn pane(
                 }
                 // Retail leaves bazaar items out without a word (ours).
                 if bazaar > 0 {
-                    let s = if bazaar == 1 {
-                        "1 item in your bazaar is not listed.".to_string()
-                    } else {
-                        format!("{bazaar} items in your bazaar are not listed.")
-                    };
+                    let s = i18n::auction_bazaar_unlisted(bazaar);
                     ui.label(egui::RichText::new(s).size(m.theme.small).color(m.theme.color("gold")));
                 }
             }
@@ -307,7 +308,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
     let shown = v.panes.len().saturating_sub(3);
     let panes = &v.panes[shown..];
     let total: f32 = panes.iter().map(width).sum::<f32>() + 16.0 * panes.len().saturating_sub(1) as f32 + 44.0;
-    let title = gu.title_msg(0x12).unwrap_or_else(|| "Auction".into());
+    let title = gu.title_msg(0x12).unwrap_or_else(|| i18n::tr("Auction").into());
     let gil = crate::inventory::gil_text(w.inv.gil() as i64);
     let bazaar = w.inv.locks.iter().filter(|((c, _), l)| *c == super::super::items::INVENTORY && **l == 0x19).count();
     let mut mouse = Mouse::default();
@@ -332,7 +333,9 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                     super::lists::search_field(ui, m, text);
                     let dots = ".".repeat(1 + (ui.input(|i| i.time) * 2.0) as usize % 3);
                     ui.label(
-                        egui::RichText::new(format!("Searching{dots}")).size(m.theme.ui).color(m.theme.color("muted")),
+                        egui::RichText::new(format!("{}{dots}", i18n::tr("Searching")))
+                            .size(m.theme.ui)
+                            .color(m.theme.color("muted")),
                     );
                     return;
                 }
@@ -391,7 +394,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                 ui.add_space(10.0);
                 let name = info.item(item).map(|it| it.name.clone()).unwrap_or_default();
                 ui.label(
-                    egui::RichText::new(format!("Put {name} up for {}?", crate::inventory::gil_text(price as i64)))
+                    egui::RichText::new(i18n::shop_confirm_bazaar(&name, &crate::inventory::gil_text(price as i64)))
                         .size(m.theme.ui)
                         .color(m.theme.color("gold")),
                 );

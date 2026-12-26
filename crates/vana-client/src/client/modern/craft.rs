@@ -2,6 +2,7 @@
 //! as tiles, the inventory picker as one list of every row, the count or gil asked inside the panel.
 
 use super::super::game_ui::GameUi;
+use super::super::i18n;
 use super::super::items::ItemCache;
 use super::super::listsearch::{Entry, count_note};
 use super::super::{World, synth, trade};
@@ -212,7 +213,7 @@ pub(super) fn list(
                 ui.add_space(2.0);
             }
             if rows.is_empty() {
-                ui.label(egui::RichText::new("Empty.").size(m.theme.ui).color(m.theme.color("muted")));
+                ui.label(egui::RichText::new(i18n::tr("Empty.")).size(m.theme.ui).color(m.theme.color("muted")));
             }
         });
     click
@@ -240,7 +241,8 @@ pub(super) fn count_row(
         );
         ui.add_space(6.0);
         for (text, k) in [("-", K::ArrowDown), ("+", K::ArrowUp), ("1", K::ArrowRight), ("All", K::ArrowLeft)] {
-            if button(ui, m, text, 32.0, false, false) {
+            let (label, w) = if text == "All" { (i18n::t("All", "最大"), 42.0) } else { (text, 32.0) };
+            if button(ui, m, label, w, false, false) {
                 key = Some(k);
             }
         }
@@ -269,7 +271,7 @@ pub(super) fn money_row(
 ) -> (Option<egui::Key>, Option<u32>) {
     use egui::Key as K;
     let (mut key, mut set) = (None, None);
-    ui.label(egui::RichText::new("Gil").size(m.theme.small).color(m.theme.color("gold")));
+    ui.label(egui::RichText::new(i18n::tr("Gil")).size(m.theme.small).color(m.theme.color("gold")));
     ui.horizontal(|ui| {
         let text = format!("{v:>width$}", width = max.to_string().len().max(step.to_string().len()));
         let font = FontId::monospace(m.theme.ui);
@@ -298,7 +300,8 @@ pub(super) fn money_row(
             }
         }
         for (b, (text, to)) in [("All", max), ("0", 0)].into_iter().enumerate() {
-            if button(ui, m, text, 40.0, focus == Some(4 + b as u8), false) {
+            let label = if text == "All" { i18n::t("All", "最大") } else { text };
+            if button(ui, m, label, 40.0, focus == Some(4 + b as u8), false) {
                 set = Some(to);
             }
         }
@@ -316,7 +319,8 @@ pub(super) fn money_row(
 }
 
 pub(super) fn caption(gu: &GameUi, menu: &str, child: u16, fallback: &str) -> String {
-    gu.child_caption(menu, child).unwrap_or_else(|| fallback.to_string())
+    let raw = gu.child_caption(menu, child).unwrap_or_else(|| fallback.to_string());
+    i18n::tr(&raw).to_string()
 }
 
 fn heading(ui: &mut Ui, m: &super::Modern, text: &str, colour: Color32) {
@@ -362,7 +366,7 @@ pub(super) fn synth_rows(w: &World) -> Vec<Entry> {
         SynthList::History => v.history.map_or(Vec::new(), |(records, ..)| {
             records
                 .iter()
-                .map(|r| Entry::item(w, r.item).note(if r.crystal & 0x8000 != 0 { "favorite" } else { "" }))
+                .map(|r| Entry::item(w, r.item).note(if r.crystal & 0x8000 != 0 { i18n::tr("favorite") } else { "" }))
                 .collect()
         }),
         SynthList::Picker => v.win.and_then(|x| x.picker).map_or(Vec::new(), |(rows, tints, _)| {
@@ -418,7 +422,7 @@ fn synthesis(p: &mut Panels, w: &mut World, gu: &GameUi, info: &ItemCache) {
     let mut fav_open = false;
     let wide = v.crystals.is_some() || v.win.as_ref().is_some_and(|x| x.picker.is_some()) || v.history.is_some();
     let width = if wide { GRID_W + LIST_W + 70.0 } else { social::width(1) };
-    let title = Title { icon: Some("icons/craft"), text: "Synthesis", note: None, name: false };
+    let title = Title { icon: Some("icons/craft"), text: i18n::tr("Synthesis"), note: None, name: false };
     let mut found = super::lists::found(p, w, "synth");
     p.panel("window", Some(title), width, |ui| {
         if let Some((sel, off, focused)) = v.menu {
@@ -498,8 +502,11 @@ fn synthesis(p: &mut Panels, w: &mut World, gu: &GameUi, info: &ItemCache) {
                 });
                 if let Some((n, max, amount)) = x.count {
                     ui.add_space(10.0);
-                    let label =
-                        if amount { "How many to make".to_string() } else { gu.title_msg(0x3e).unwrap_or_default() };
+                    let label = if amount {
+                        i18n::tr("How many to make").to_string()
+                    } else {
+                        gu.title_msg(0x3e).unwrap_or_default()
+                    };
                     mouse.key = count_row(ui, m, gu, &label, n, max);
                 }
             });
@@ -548,7 +555,7 @@ fn synthesis(p: &mut Panels, w: &mut World, gu: &GameUi, info: &ItemCache) {
                         }
                     });
                 } else if let Some((rows, tints, cur)) = v.win.as_ref().and_then(|x| x.picker.as_ref()) {
-                    heading(ui, m, "Inventory", m.theme.color("gold"));
+                    heading(ui, m, i18n::tr("Inventory"), m.theme.color("gold"));
                     let focused = v.win.as_ref().is_some_and(|x| x.on_list);
                     if super::lists::rows_or(ui, m, &mut found) {
                         return;
@@ -610,7 +617,7 @@ fn trading(p: &mut Panels, w: &mut World, gu: &GameUi, info: &ItemCache) {
     let (mut gil_click, mut money_set) = (false, None);
     let name = if v.player { trade::TRADE } else { trade::HANDOVER };
     let gil_text = |g: u32| crate::inventory::gil_text(g as i64);
-    let title = Title { icon: Some("icons/trade"), text: "Trade", note: Some(&v.with), name: false };
+    let title = Title { icon: Some("icons/trade"), text: i18n::tr("Trade"), note: Some(&v.with), name: false };
     let free = w.confirm.is_none();
     let mine: [(u16, u32, bool); 8] = std::array::from_fn(|i| (v.mine[i].0, v.mine[i].1, false));
     let mut found = super::lists::found(p, w, "trade");
@@ -668,14 +675,18 @@ fn trading(p: &mut Panels, w: &mut World, gu: &GameUi, info: &ItemCache) {
                         ui.add_space(8.0);
                         ui.label(egui::RichText::new(gil_text(*gil)).size(m.theme.ui).color(m.theme.color("text")));
                         if *ok {
-                            ui.label(egui::RichText::new("Ready.").size(m.theme.small).color(m.theme.color("gold")));
+                            ui.label(
+                                egui::RichText::new(i18n::tr("Ready."))
+                                    .size(m.theme.small)
+                                    .color(m.theme.color("gold")),
+                            );
                         }
                     });
                 }
                 ui.add_space(16.0);
                 ui.vertical(|ui| {
                     ui.set_width(LIST_W);
-                    heading(ui, m, "Inventory", m.theme.color("gold"));
+                    heading(ui, m, i18n::tr("Inventory"), m.theme.color("gold"));
                     let (rows, tints, cur) = &v.picker;
                     if super::lists::rows_or(ui, m, &mut found) {
                         return;

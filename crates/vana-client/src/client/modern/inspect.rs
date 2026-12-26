@@ -3,7 +3,7 @@
 //! View Wares, and the bazaar message while View Wares has the cursor. The item info follows the cursor as retail's.
 //! The mannequin's dressing (mannequin.rs, layout mode 4) uses the same grid with Remove All and the Storage list.
 
-use super::super::{World, inspect, linkshell, mannequin, textcmd};
+use super::super::{World, i18n, inspect, linkshell, mannequin, textcmd};
 use super::craft::{button, list, tile};
 use super::{Panels, Title};
 use crate::inventory::SLOT_CHILD;
@@ -85,7 +85,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                 });
             }
             ui.add_space(8.0);
-            if button(ui, m, "View Wares", GRID_W, cursor == view, !enabled) && free {
+            if button(ui, m, i18n::tr("View Wares"), GRID_W, cursor == view, !enabled) && free {
                 click = Some(view);
             }
             if cursor == view {
@@ -144,7 +144,7 @@ pub fn dress(p: &mut Panels, w: &mut World) {
     let m = p.m;
     let ctx = p.ctx;
     let free = w.confirm.is_none();
-    let title = gu.title_msg(4).filter(|t| !t.is_empty()).unwrap_or_else(|| "Layout".into());
+    let title = gu.title_msg(4).filter(|t| !t.is_empty()).unwrap_or_else(|| i18n::tr("Layout").into());
     let (mut grid, mut rows) = (None, None);
     let mut found = super::lists::found(p, w, "mannequin");
     p.panel(
@@ -174,7 +174,9 @@ pub fn dress(p: &mut Panels, w: &mut World) {
                     }
                     ui.add_space(8.0);
                     let label = gu.sprite_caption("menu    windowps", 545).unwrap_or_else(|| "Remove all".into());
-                    if button(ui, m, &label, GRID_W, v.on_grid && v.cursor == mannequin::REMOVE, !v.any_worn) && free {
+                    if button(ui, m, i18n::tr(&label), GRID_W, v.on_grid && v.cursor == mannequin::REMOVE, !v.any_worn)
+                        && free
+                    {
                         grid = Some(mannequin::REMOVE);
                     }
                 });

@@ -4,6 +4,7 @@
 
 use super::super::World;
 use super::super::game_ui::GameUi;
+use super::super::i18n;
 use super::super::items::ItemCache;
 use super::super::shop::{self, Look, Req, View};
 use super::craft::{button, caption, count_row, money_row, tint};
@@ -33,10 +34,13 @@ struct Mouse {
 /// A requirement cell's words (FUN_101f4bb0): the rank's word, the job's name and level, or the line of group 0xc.
 fn req_text(m: &super::Modern, gu: &GameUi, r: Req) -> String {
     match r {
-        Req::Rank { need, .. } => m.caption(gu, "menu    keytops3", 192 + need as usize).unwrap_or_default(),
-        Req::Job { job, level } => {
-            format!("{} {level}", m.caption(gu, "menu    windowps", 212 + job as usize).unwrap_or_default())
+        Req::Rank { need, .. } => {
+            m.caption(gu, "menu    keytops3", 192 + need as usize).map(|s| i18n::tr(&s).to_string()).unwrap_or_default()
         }
+        Req::Job { job, level } => format!(
+            "{} {level}",
+            m.caption(gu, "menu    windowps", 212 + job as usize).map(|s| i18n::tr(&s).to_string()).unwrap_or_default()
+        ),
         Req::Text(info) => gu.item_msg(0xc, 0x11d + info as usize).unwrap_or_default(),
     }
 }
@@ -136,7 +140,7 @@ fn list(ui: &mut Ui, m: &super::Modern, gu: &GameUi, info: &ItemCache, v: &Look,
             None
         };
         if let Some(n) = note {
-            ui.label(egui::RichText::new(n).size(m.theme.small).color(m.theme.color("muted")));
+            ui.label(egui::RichText::new(i18n::tr(n)).size(m.theme.small).color(m.theme.color("muted")));
         }
     });
 }
@@ -156,15 +160,15 @@ fn confirm(
     let (item, unit) = v.busy.unwrap_or((0, None));
     let name = info.item(item).map(|it| it.name.clone()).unwrap_or_default();
     let line = match v.view {
-        Some(View::Bazaar) => format!("Put {name} up for {}?", gil(n as u64)),
-        Some(View::Buy | View::Wares) => match unit {
-            Some(p) => format!("Buy {n} x {name} for {}?", gil(p as u64 * n as u64)),
-            None => format!("Buy {n} x {name}?"),
-        },
-        _ => match unit {
-            Some(p) => format!("Sell {n} x {name} for {}?", gil(p as u64 * n as u64)),
-            None => format!("Sell {n} x {name}?"),
-        },
+        Some(View::Bazaar) => i18n::shop_confirm_bazaar(&name, &gil(n as u64)),
+        Some(View::Buy | View::Wares) => {
+            let total = unit.map(|p| gil(p as u64 * n as u64));
+            i18n::shop_confirm_buy(n, &name, total.as_deref())
+        }
+        _ => {
+            let total = unit.map(|p| gil(p as u64 * n as u64));
+            i18n::shop_confirm_sell(n, &name, total.as_deref())
+        }
     };
     ui.label(egui::RichText::new(line).size(m.theme.ui).color(m.theme.color("gold")));
     ui.add_space(4.0);
@@ -187,10 +191,10 @@ pub fn draw(p: &mut Panels, w: &mut World) {
     let free = w.confirm.is_none();
     let asking = v.qty.is_some() || v.money.is_some() || v.confirm.is_some();
     let title = match () {
-        _ if v.bazaar => gu.title_msg(0x0f).unwrap_or_else(|| "Set Bazaar".into()),
-        _ if v.wares => gu.title_msg(0x0e).unwrap_or_else(|| "Bazaar".into()),
-        _ if v.guild => gu.title_msg(0xd).unwrap_or_else(|| "Guild Shop".into()),
-        _ => gu.title_msg(0xc).unwrap_or_else(|| "Shop".into()),
+        _ if v.bazaar => gu.title_msg(0x0f).unwrap_or_else(|| i18n::tr("Set Bazaar").into()),
+        _ if v.wares => gu.title_msg(0x0e).unwrap_or_else(|| i18n::tr("Bazaar").into()),
+        _ if v.guild => gu.title_msg(0xd).unwrap_or_else(|| i18n::tr("Guild Shop").into()),
+        _ => gu.title_msg(0xc).unwrap_or_else(|| i18n::tr("Shop").into()),
     };
     let gil = crate::inventory::gil_text(w.inv.gil() as i64);
     let mut mouse = Mouse::default();
@@ -220,7 +224,9 @@ pub fn draw(p: &mut Panels, w: &mut World) {
             } else if v.view.is_some() {
                 list(ui, m, gu, &info, &v, free && !asking, &mut mouse);
             } else {
-                ui.label(egui::RichText::new("Buy or sell?").size(m.theme.small).color(m.theme.color("muted")));
+                ui.label(
+                    egui::RichText::new(i18n::tr("Buy or sell?")).size(m.theme.small).color(m.theme.color("muted")),
+                );
             }
             if let Some((n, max)) = v.qty {
                 ui.add_space(8.0);
