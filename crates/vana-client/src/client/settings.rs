@@ -506,6 +506,13 @@ fn rows(kind: Kind, tab: usize, in_game: bool, modern: bool) -> &'static [SRow] 
             &[],
             Now,
         ),
+        row(
+            "Language",
+            "Client and game text language (Japanese, English, German, French).",
+            Language,
+            &[(0, "日本語"), (1, "English"), (2, "Deutsch"), (3, "Français")],
+            Restart,
+        ),
     ];
     const SCREEN: &[SRow] = &[
         row("Resolution", "The size of the game window.", Size("0001", "0002", Sizes::Window), &[], Now),
@@ -729,13 +736,6 @@ fn rows(kind: Kind, tab: usize, in_game: bool, modern: bool) -> &'static [SRow] 
             ModernUi,
             &[(0, "Classic"), (1, "Modern")],
             Now,
-        ),
-        row(
-            "Language",
-            "Client and game text language (Japanese, English, German, French).",
-            Language,
-            &[(0, "日本語"), (1, "English"), (2, "Deutsch"), (3, "Français")],
-            Restart,
         ),
         row("Interface Size", "How big the modern windows are (not retail).", ModernScale, MODERN_SCALES, Now),
         row(
