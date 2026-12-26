@@ -85,6 +85,7 @@ git push origin master v<VERSION>
 - **リリースノート自動展開**: 注釈付きタグの 1 行目をタイトル補足（`vana-client <VERSION> (<1行目>)`）、2 段落目以降を `## 変更内容` へ展開し、`## 検証情報`（ビルド種別・対象コミット・SHA-256）を自動付与します（軽量タグなど注釈本文が無い場合は `--generate-notes` へフォールバック）。
 - **ジョブ構成**: 秘密鍵・書き込み権限を持たない `build-windows`（`windows-latest`）でビルド・VC++ 非依存検証を行い、成功後に `publish`（`ubuntu-24.04` / `environment: release`）が `RELEASE_SIGNING_KEY` で Ed25519 署名・自己検証し、`--latest` 付きで GitHub Release を公開します。
 - `pull_request` トリガーには紐付けていないため、PR から秘密鍵へアクセスされる経路はありません。承認フローを入れたい場合は GitHub の `Settings > Environments > release` で Required reviewers やタグ制限を追加できます。
+- **手動実行（動作確認用 `.exe` の単体ビルド）**: GitHub Actions の `Release Windows`（`.github/workflows/release-windows.yml`）は `workflow_dispatch` にも対応しており、任意ブランチを指定して手動実行すると `build-windows` のみが走り、`vana-client-windows-x86_64.exe` が Artifact として出力されます（タグ検証・署名・Release 公開はスキップされます）。
 - 手元の `~/.config/vana-client-release/signing.pem` のバックアップは引き続き安全に保管してください。
 
 ### 手動（ローカル署名）で Windows 版のみをリリースする場合
