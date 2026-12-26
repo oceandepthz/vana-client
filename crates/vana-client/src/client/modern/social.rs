@@ -589,7 +589,7 @@ fn results(p: &mut Panels, w: &mut World, gu: &GameUi) {
     } else if res.busy {
         i18n::tr("Searching...").to_string()
     } else {
-        i18n::social_search_found(res.total)
+        i18n::social_search_found(res.total.into())
     };
     let rows = res
         .rows
@@ -1211,19 +1211,12 @@ pub(super) fn naming_body(
     };
     ui.label(egui::RichText::new(i18n::tr(hint)).size(m.theme.small).color(m.theme.color("muted")));
     ui.add_space(8.0);
-    for (k, heading) in ["Red", "Green", "Blue"].into_iter().enumerate() {
+    for (k, heading) in [i18n::t("Red", "赤"), i18n::t("Green", "緑"), i18n::t("Blue", "青")].into_iter().enumerate()
+    {
         let c = k as u8 + 2;
         let focus = focused && (nm.edit == c || on(c as u16));
-        let (got, _) = super::kit::slider_setting(
-            ui,
-            m,
-            i18n::tr(heading),
-            focus,
-            false,
-            16,
-            nm.rgb[k] as usize,
-            &nm.rgb[k].to_string(),
-        );
+        let (got, _) =
+            super::kit::slider_setting(ui, m, heading, focus, false, 16, nm.rgb[k] as usize, &nm.rgb[k].to_string());
         if let Some(v) = got {
             chan = Some((k, v as u8));
         }

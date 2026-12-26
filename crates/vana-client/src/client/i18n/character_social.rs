@@ -310,7 +310,6 @@ pub(super) fn ja_str(en: &str) -> Option<&'static str> {
         }
         "Red" => "赤",
         "Green" => "緑",
-        "Blue" => "青",
         "Moogle" => "モーグル",
         "Markers" => "マーカー",
         "Change Map" => "マップ切替",
