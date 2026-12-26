@@ -61,10 +61,10 @@ pub fn file_id_for(zone: u16, lang: super::items::Lang) -> u32 {
     }
     if lang == super::items::Lang::Ja {
         return match z {
-            0..256 => 6164 + z,
-            256..1000 => 85335 + z - 256,
-            1000..2000 => 57689 + z - 1000,
-            _ => 68255 + z - 2000,
+            0..256 => 6120 + z,
+            256..1000 => 85291 + z - 256,
+            1000..2000 => 57913 + z - 1000,
+            _ => 68211 + z - 2000,
         };
     }
     en_file_id(zone)
@@ -303,6 +303,8 @@ pub struct Ctx {
     pub facing: Option<f32>,
     /// Message actor 2 (+0xc00) is the player (`13 n`).
     pub actor2_me: bool,
+    /// 展開時の言語（None のときはクライアント設定の言語 `lang::files()` を使用）。
+    pub lang: Option<super::items::Lang>,
 }
 
 /// Name tables FUN_100c1650 reads besides `names`.
@@ -347,8 +349,15 @@ impl Ctx {
 /// Article pending for the next noun (FUN_1024fcd0): line, byte position, definite.
 type Pending = Option<(usize, usize, bool)>;
 
-/// A 0x01 grammar block (FUN_100bc8a0, English phrase builder FUN_1024f820).
-fn grammar_expand(kind: u8, args: &[u8], ctx: &Ctx, lines: &mut [Vec<u8>], pending: &mut Pending) {
+/// A 0x01 grammar block (FUN_100bc8a0, English phrase builder FUN_1024f820; 日本語 FUN_100be060).
+fn grammar_expand(
+    lang: super::items::Lang,
+    kind: u8,
+    args: &[u8],
+    ctx: &Ctx,
+    lines: &mut [Vec<u8>],
+    pending: &mut Pending,
+) {
     use super::font::encode_sjis;
     // FUN_100bbd20: 0x?2 = packed index; slot args (0x40) are not filled here.
     let arg = match args {
@@ -368,6 +377,36 @@ fn grammar_expand(kind: u8, args: &[u8], ctx: &Ctx, lines: &mut [Vec<u8>], pendi
     let line = lines.len() - 1;
     let push = |lines: &mut [Vec<u8>], t: &str| lines[line].extend_from_slice(&encode_sjis(t));
     let names = ctx.names.as_deref();
+    // 日本語フォーマッタ (FUN_100be060; docs/modlog/chat.md): 英語 FUN_100be760 とは別体系の kind 番号を使う。
+    // ウィンダス港 6360 の実データで確認できた kind のみ処理し、未確認の kind は推測実装しない。
+    if lang == super::items::Lang::Ja {
+        match kind {
+            // 0x13: アイテム名 num[arg]（例: 6360 0x2de6 ギルドポイント交換）。FUN_100be060 は 1e 02 .. 1e 01 で囲む。
+            0x13 => {
+                if let Some(n) = at(1).and_then(|id| names?.item(id)) {
+                    lines[line].extend_from_slice(&[0x1e, 2]);
+                    push(lines, &n.bare);
+                    lines[line].extend_from_slice(&[0x1e, 1]);
+                }
+            }
+            // 0x16: だいじなもの名 num[arg]（例: 6360 0x2ae5）。id 0 はヘッダ行誤参照を防ぐため除外し、1e 03 .. 1e 01 で囲む。
+            0x16 => {
+                if let Some(n) = at(1).filter(|&id| id != 0).and_then(|id| names?.key_item(id)) {
+                    lines[line].extend_from_slice(&[0x1e, 3]);
+                    push(lines, &n.bare);
+                    lines[line].extend_from_slice(&[0x1e, 1]);
+                }
+            }
+            // 0x1c: エリア・地名 num[arg]（例: 6360 0x2b53 / 0x2b54 / 0x2b5e / 0x3ffa Home Point ワープ先選択）。
+            0x1c => {
+                if let Some(t) = at(1).and_then(|id| names?.place(id)) {
+                    push(lines, &t);
+                }
+            }
+            _ => {}
+        }
+        return;
+    }
     // FUN_100be760 wraps each name in `1e c` .. `1e 01` (FUN_100be680 / FUN_100be690), after its article: items 2, key
     // items 3, Records of Eminence objectives 8.
     let noun = |lines: &mut [Vec<u8>], pending: &mut Pending, n: super::names::Noun, form: u8, colour: u8| {
@@ -631,7 +670,14 @@ impl Expanded {
 
 /// What a 0x01 grammar block of this kind fills in, for [`Fill`]: a count, an item, a key item; None for the rest
 /// (places, titles, weather, objectives), which a template leaves as text.
-fn grammar_fill(kind: u8) -> Option<&'static str> {
+fn grammar_fill(lang: super::items::Lang, kind: u8) -> Option<&'static str> {
+    if lang == super::items::Lang::Ja {
+        return match kind {
+            0x13 => Some("item"),
+            0x16 => Some("key_item"),
+            _ => None,
+        };
+    }
     match kind {
         0x03 | 0x04 => Some("number"),
         0x20..=0x2a => Some("item"),
@@ -646,6 +692,7 @@ const MOOGLE_MOTIONS: &str = "exp0exp1gak0gak1job0job1hap0hap1new0new1tlk0tlk1da
 /// Expands the codes a plain NPC line uses; others are dropped. Not the full FUN_100bf790.
 pub fn expand(s: &[u8], ctx: &Ctx) -> Expanded {
     use super::font::encode_sjis;
+    let lang = ctx.lang.unwrap_or_else(super::lang::files);
     let mut lines = vec![Vec::new()];
     let (mut prompt, mut choice, mut wait) = (false, None, None);
     let mut sounds = Vec::new();
@@ -762,8 +809,8 @@ pub fn expand(s: &[u8], ctx: &Ctx) -> Expanded {
                         // own then.
                         let (line, from) = (lines.len() - 1, lines.last().map_or(0, Vec::len));
                         let article = pending.filter(|p| p.0 == line).map(|p| p.1);
-                        grammar_expand(k, &body[1..], ctx, &mut lines, &mut pending);
-                        match grammar_fill(k) {
+                        grammar_expand(lang, k, &body[1..], ctx, &mut lines, &mut pending);
+                        match grammar_fill(lang, k) {
                             Some("number") => {
                                 filled(&mut fills, &lines, "number", from);
                                 counted = Some((line, from, fills.len()));
@@ -1429,5 +1476,183 @@ pub(crate) mod tests {
         assert_eq!(decode_sjis(&e.lines[0]), "TuxClub, correct?");
         let e = expand(b"\x7f\x81\x00, correct?", &ctx);
         assert_eq!(decode_sjis(&e.lines[0]), ", correct?");
+    }
+
+    /// モックの日本語名前テーブル（DAT 不要で CI 上でも実行する）。
+    struct JaNames;
+
+    impl crate::dat::names::NameSource for JaNames {
+        fn item(&self, id: u32) -> Option<crate::dat::names::Noun> {
+            (id == 4112).then(|| crate::dat::names::Noun { bare: "ポーション".into(), ..Default::default() })
+        }
+
+        fn key_item(&self, id: u32) -> Option<crate::dat::names::Noun> {
+            match id {
+                0 => Some(crate::dat::names::Noun { bare: "-".into(), ..Default::default() }),
+                2825 => Some(crate::dat::names::Noun {
+                    bare: "ギルガメッシュの紹介状".into(), ..Default::default()
+                }),
+                _ => None,
+            }
+        }
+
+        fn spell(&self, _: u32) -> Option<String> {
+            None
+        }
+
+        fn ability(&self, _: u32) -> Option<String> {
+            None
+        }
+
+        fn place(&self, id: u32) -> Option<String> {
+            match id {
+                230 => Some("南サンドリア".into()),
+                240 => Some("ウィンダス港".into()),
+                241 => Some("ウィンダス森の区".into()),
+                _ => None,
+            }
+        }
+
+        fn title(&self, id: u32) -> Option<String> {
+            (id == 1).then(|| "称号".into())
+        }
+
+        fn weather(&self, id: u32, _: bool) -> Option<String> {
+            (id == 1).then(|| "晴れ".into())
+        }
+    }
+
+    /// ウィンダス港 6360 の 0x2b53 / 0x2b54 相当のバイト列で、日本語 0x1c（地名）の展開を検証する。
+    #[test]
+    fn japanese_home_point_places() {
+        use super::super::font::encode_sjis;
+        use super::super::items::Lang;
+
+        let names: std::sync::Arc<dyn crate::dat::names::NameSource> = std::sync::Arc::new(JaNames);
+        let mut g = [0i32; 32];
+        g[1] = 230; // num[9]
+        g[25] = 240; // num[33]
+        let ctx = Ctx {
+            lang: Some(Lang::Ja),
+            num: [0, 240, 241, 0, 0, 0, 0, 0],
+            g,
+            names: Some(names),
+            ..Default::default()
+        };
+
+        // 0x2b53: エリア選択（num[1], num[2], num[9]=g[1]）
+        let mut raw = Vec::new();
+        raw.extend_from_slice(&encode_sjis("どのエリアにワープする？"));
+        raw.extend_from_slice(b"\x07\x0b");
+        raw.extend_from_slice(&encode_sjis("やっぱりやめる"));
+        raw.extend_from_slice(b"\x07\x01\x05\x1c\x82\x81\x80\x80");
+        raw.extend_from_slice(b"\x07\x01\x05\x1c\x82\x82\x80\x80");
+        raw.extend_from_slice(b"\x07\x01\x05\x1c\x82\x89\x80\x80");
+        raw.extend_from_slice(b"\x7f\x31");
+        let e = expand(&raw, &ctx);
+        assert_eq!(e.choice, Some(1));
+        assert!(e.prompt);
+        let lines: Vec<String> = e.lines.iter().map(|l| decode_sjis(l)).collect();
+        assert_eq!(
+            lines,
+            ["どのエリアにワープする？", "やっぱりやめる", "ウィンダス港", "ウィンダス森の区", "南サンドリア"]
+        );
+
+        // 0x2b54: 現在エリア名タイトル（num[33]=g[25]）
+        let mut raw = Vec::new();
+        raw.extend_from_slice(&encode_sjis("どこにワープする？ （"));
+        raw.extend_from_slice(b"\x01\x05\x1c\x82\xa1\x80\x80");
+        raw.extend_from_slice(&encode_sjis("）"));
+        raw.extend_from_slice(b"\x07\x0b");
+        raw.extend_from_slice(&encode_sjis("やっぱりやめる"));
+        raw.extend_from_slice(b"\x07Home Point #1\x7f\x31");
+        let e = expand(&raw, &ctx);
+        assert_eq!(e.choice, Some(1));
+        assert_eq!(decode_sjis(&e.lines[0]), "どこにワープする？ （ウィンダス港）");
+    }
+
+    /// 日本語 0x13（アイテム）・0x16（だいじなもの）の展開、テンプレート記録、および英語 kind との非衝突を検証する。
+    #[test]
+    fn japanese_item_and_key_item_grammar() {
+        use super::super::font::{encode_sjis, strip_codes};
+        use super::super::items::Lang;
+
+        let names: std::sync::Arc<dyn crate::dat::names::NameSource> = std::sync::Arc::new(JaNames);
+
+        // 0x13: アイテム名（1e 02 .. 1e 01）と template/filled 記録
+        let raw_item = b"\x01\x05\x13\x82\x80\x80\x80(1500)";
+        let ctx = Ctx {
+            lang: Some(Lang::Ja),
+            num: [4112, 0, 0, 0, 0, 0, 0, 0],
+            names: Some(names.clone()),
+            ..Default::default()
+        };
+        let e = expand(raw_item, &ctx);
+        let mut want = vec![0x1e, 2];
+        want.extend_from_slice(&encode_sjis("ポーション"));
+        want.extend_from_slice(b"\x1e\x01(1500)");
+        assert_eq!(e.lines[0], want);
+        assert_eq!(strip_codes(&decode_sjis(&e.template().unwrap()[0])), "<item>(1500)");
+        assert_eq!(
+            e.filled().iter().map(|(k, b)| (*k, strip_codes(&decode_sjis(b)))).collect::<Vec<_>>(),
+            [("item", "ポーション".to_string())]
+        );
+
+        // 0x16: だいじなもの名（1e 03 .. 1e 01）と id=0 の除外
+        let mut raw_ki = encode_sjis("だいじなもの:");
+        raw_ki.extend_from_slice(b"\x01\x05\x16\x82\x80\x80\x80");
+        raw_ki.extend_from_slice(&encode_sjis("を手にいれた！"));
+        let ctx = Ctx {
+            lang: Some(Lang::Ja),
+            num: [2825, 0, 0, 0, 0, 0, 0, 0],
+            names: Some(names.clone()),
+            ..Default::default()
+        };
+        let e = expand(&raw_ki, &ctx);
+        let mut want = encode_sjis("だいじなもの:");
+        want.extend_from_slice(&[0x1e, 3]);
+        want.extend_from_slice(&encode_sjis("ギルガメッシュの紹介状"));
+        want.extend_from_slice(&[0x1e, 1]);
+        want.extend_from_slice(&encode_sjis("を手にいれた！"));
+        assert_eq!(e.lines[0], want);
+        assert_eq!(strip_codes(&decode_sjis(&e.template().unwrap()[0])), "だいじなもの:<key item>を手にいれた！");
+
+        let ctx_zero = Ctx {
+            lang: Some(Lang::Ja),
+            num: [0, 0, 0, 0, 0, 0, 0, 0],
+            names: Some(names.clone()),
+            ..Default::default()
+        };
+        let e_zero = expand(&raw_ki, &ctx_zero);
+        assert_eq!(decode_sjis(&e_zero.lines[0]), "だいじなもの:を手にいれた！");
+
+        // 衝突防止: 英語モードでは 0x13 / 0x16 / 0x1c が展開されないこと
+        let ctx_en = Ctx {
+            lang: Some(Lang::En),
+            num: [240, 0, 0, 0, 0, 0, 0, 0],
+            names: Some(names.clone()),
+            ..Default::default()
+        };
+        assert!(expand(b"\x01\x05\x13\x82\x80\x80\x80", &ctx_en).lines[0].is_empty());
+        assert!(expand(b"\x01\x05\x16\x82\x80\x80\x80", &ctx_en).lines[0].is_empty());
+        assert!(expand(b"\x01\x05\x1c\x82\x80\x80\x80", &ctx_en).lines[0].is_empty());
+
+        // 衝突防止: 日本語モードでは英語用 0x38 (place) / 0x12 (title) / 0x17 (weather) が誤展開されないこと
+        let ctx_ja_clash =
+            Ctx { lang: Some(Lang::Ja), num: [1, 240, 0, 0, 0, 0, 0, 0], names: Some(names), ..Default::default() };
+        assert!(expand(b"\x01\x05\x38\x82\x81\x80\x80", &ctx_ja_clash).lines[0].is_empty());
+        assert!(expand(b"\x01\x05\x12\x82\x80\x80\x80", &ctx_ja_clash).lines[0].is_empty());
+        assert!(expand(b"\x01\x05\x17\x82\x80\x80\x80", &ctx_ja_clash).lines[0].is_empty());
+    }
+
+    /// 日本語ダイアログファイル ID のフォールバック値を検証する（docs/modlog/events.md）。
+    #[test]
+    fn japanese_file_id_fallback() {
+        use super::super::items::Lang;
+
+        assert_eq!(file_id_for(240, Lang::Ja), 6360);
+        assert_eq!(file_id_for(256, Lang::Ja), 85291);
+        assert_eq!(file_id_for(1000, Lang::Ja), 57913);
+        assert_eq!(file_id_for(2000, Lang::Ja), 68211);
     }
 }
