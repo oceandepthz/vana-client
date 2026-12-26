@@ -4,6 +4,7 @@
 //! it and takes it; the wheel scrolls.
 
 use super::super::World;
+use super::super::i18n;
 use super::super::listsearch::{self, Hit};
 use super::super::magic::{self, Cat, Cats, Kind, ListWin, VISIBLE};
 use super::super::registry;
@@ -133,13 +134,18 @@ fn palette(p: &mut Panels, w: &mut World) {
     let mut found = Mouse::default();
     p.panel(
         "palette",
-        Some(Title { icon: Some("controls/search"), text: "Commands", note: Some("Esc closes"), name: false }),
+        Some(Title {
+            icon: Some("controls/search"),
+            text: i18n::tr("Commands"),
+            note: Some(i18n::tr("Esc closes")),
+            name: false,
+        }),
         420.0,
         |ui| {
             found = search_rows(ui, m, w, &icons, &text, sel, &hits);
             if text.is_empty() && hits.is_empty() {
                 ui.label(
-                    egui::RichText::new("Type a spell, ability, item or command. Recent picks show here.")
+                    egui::RichText::new(i18n::tr("Type a spell, ability, item or command. Recent picks show here."))
                         .size(m.theme.small)
                         .color(m.theme.color("muted")),
                 );
@@ -162,7 +168,7 @@ pub(super) fn search_rows(
     // From a category window, the list each hit is in; spells and abilities grey as in their lists.
     let note = |h: &Hit| match (h.cat, w.cats) {
         (Some(c), Some(cats)) => {
-            magic::cat_rows(cats.menu).get(c).map_or("", |r| magic::cat_label(cats.menu, r.1)).to_string()
+            magic::cat_rows(cats.menu).get(c).map_or("", |r| i18n::tr(magic::cat_label(cats.menu, r.1))).to_string()
         }
         _ => h.note.clone(),
     };
@@ -186,14 +192,16 @@ fn hit_rows(
     search_field(ui, m, text);
     let mut mouse = Mouse::default();
     if hits.is_empty() {
-        ui.label(egui::RichText::new("Nothing matches.").size(m.theme.ui).color(m.theme.color("muted")));
+        ui.label(egui::RichText::new(i18n::tr("Nothing matches.")).size(m.theme.ui).color(m.theme.color("muted")));
     }
+    let recent_lbl = i18n::tr("recent");
+    let fav_lbl = i18n::tr("favourite");
     for (k, h) in hits.iter().enumerate().take(listsearch::MAX) {
         let right = note(h);
         // A recent pick says so (it ranks first among the matches).
         let right = match (h.recent, right.is_empty()) {
-            (true, true) => "recent".to_string(),
-            (true, false) => format!("recent · {right}"),
+            (true, true) => recent_lbl.to_string(),
+            (true, false) => format!("{recent_lbl} · {right}"),
             _ => right.to_string(),
         };
         let look = if k == sel { Look::Cursor } else { Look::Normal };
@@ -202,7 +210,7 @@ fn hit_rows(
         let fav = fav(h);
         // A favourite says so (it ranks first among the matches).
         let right = if h.fav {
-            if right.is_empty() { "favourite".to_string() } else { format!("favourite · {right}") }
+            if right.is_empty() { fav_lbl.to_string() } else { format!("{fav_lbl} · {right}") }
         } else {
             right
         };
@@ -214,7 +222,7 @@ fn hit_rows(
         }
     }
     if hits.len() > listsearch::MAX {
-        let more = format!("{} more: type more to narrow it.", hits.len() - listsearch::MAX);
+        let more = i18n::search_more_hits(hits.len() - listsearch::MAX);
         ui.label(egui::RichText::new(more).size(m.theme.small).color(m.theme.color("muted")));
     }
     mouse
@@ -331,11 +339,11 @@ fn cats(p: &mut Panels, w: &mut World) {
     let Some(c) = w.cats else { return };
     let m = p.m;
     let rows = magic::cat_rows(c.menu);
-    let title = match c.menu {
+    let title = i18n::tr(match c.menu {
         "menu    mgcmenu" | "menu    magselec" => "Magic",
         "menu    commenu" => "Communication",
         _ => "Abilities",
-    };
+    });
     let mut mouse = Mouse::default();
     let search = if w.magic.is_none() && w.ability.is_none() { search_hits(p, w) } else { None };
     let mut found = Mouse::default();
@@ -355,7 +363,7 @@ fn cats(p: &mut Panels, w: &mut World) {
                     m,
                     None,
                     Some(cat_icon(cat)),
-                    magic::cat_label(c.menu, cat),
+                    i18n::tr(magic::cat_label(c.menu, cat)),
                     "",
                     look,
                     !magic::cat_ready(w, cat),
@@ -459,20 +467,22 @@ fn registry_info(w: &World, win: &ListWin) -> Option<registry::Info> {
 fn registry_lines(ui: &mut Ui, m: &super::Modern, info: &registry::Info) {
     let mut facts: Vec<String> = Vec::new();
     if let Some(r) = info.range {
-        facts.push(format!("Range {r:.0}"));
+        facts.push(i18n::range_label(r));
     }
     if !info.targets.is_empty() {
-        facts.push(info.targets.join(", "));
+        facts.push(info.targets.iter().map(|t| i18n::tr(t)).collect::<Vec<_>>().join(i18n::t(", ", "・")));
     }
     if let Some(d) = info.distance.filter(|_| !info.out_of_range()) {
-        facts.push(format!("Target {d:.1}"));
+        facts.push(i18n::target_dist_label(d));
     }
     if !facts.is_empty() {
         ui.label(egui::RichText::new(facts.join("  ·  ")).size(m.theme.small).color(m.theme.color("muted")));
     }
-    let warn = info.why.clone().or_else(|| {
-        info.out_of_range().then(|| format!("Target out of range ({:.1}).", info.distance.unwrap_or_default()))
-    });
+    let warn = info
+        .why
+        .as_deref()
+        .map(|why| i18n::tr(why).to_string())
+        .or_else(|| info.out_of_range().then(|| i18n::out_of_range_label(info.distance.unwrap_or_default())));
     if let Some(why) = warn {
         ui.label(egui::RichText::new(why).size(m.theme.small).color(m.theme.color("hp")));
     }
@@ -482,12 +492,12 @@ fn registry_lines(ui: &mut Ui, m: &super::Modern, info: &registry::Info) {
 fn list(p: &mut Panels, w: &mut World) {
     let Some(win) = w.ability.as_ref().or(w.magic.as_ref()).filter(|x| !x.hidden).cloned() else { return };
     let m = p.m;
-    let title = match win.kind {
+    let title = i18n::tr(match win.kind {
         Kind::Magic => magic::type_label(win.ty),
         Kind::Ability => magic::ability_label(win.ty),
         Kind::Mount => "Mounts",
         Kind::Emote => "Emotes",
-    };
+    });
     let note = win.rows.len().to_string();
     let icons: Vec<Option<(egui::TextureId, Rect)>> = win
         .rows
@@ -505,14 +515,21 @@ fn list(p: &mut Panels, w: &mut World) {
     let rect = p.panel("list", Some(Title { icon: None, text: title, note: Some(&note), name: false }), 360.0, |ui| {
         // The sort strip: its window's rows as the kit's buttons, the cursor's ringed while it has the keys.
         if let Some(menu) = win.sort {
-            let labels = sort_labels(menu);
+            let labels: Vec<&str> = sort_labels(menu).iter().map(|l| i18n::tr(l)).collect();
             let cursor = win.sort_focus.filter(|_| win.ask.is_none()).map(|c| c as usize - 1);
-            if let Some(k) = kit::buttons(ui, m, labels, cursor, cursor.map_or(0, |c| 1 << c), 0) {
+            if let Some(k) = kit::buttons(ui, m, &labels, cursor, cursor.map_or(0, |c| 1 << c), 0) {
                 sort_click = Some(k as u16 + 1);
             }
             if let Some(yes) = win.ask {
                 ui.add_space(4.0);
-                ask_click = kit::yes_no(ui, m, "Sort them now?", ["Yes", "No"], yes, m.theme.small);
+                ask_click = kit::yes_no(
+                    ui,
+                    m,
+                    i18n::tr("Sort them now?"),
+                    [i18n::tr("Yes"), i18n::tr("No")],
+                    yes,
+                    m.theme.small,
+                );
             }
             ui.add_space(6.0);
         }
@@ -528,7 +545,7 @@ fn list(p: &mut Panels, w: &mut World) {
                 (Kind::Magic, false) => "No spells available.",
                 _ => "Nothing available.",
             };
-            ui.label(egui::RichText::new(empty).size(m.theme.ui).color(m.theme.color("muted")));
+            ui.label(egui::RichText::new(i18n::tr(empty)).size(m.theme.ui).color(m.theme.color("muted")));
         }
         for (k, &id) in win.rows.iter().skip(win.scroll).take(VISIBLE).enumerate() {
             let (name, right, off) = row_view(w, win.kind, id);
@@ -572,7 +589,7 @@ fn list(p: &mut Panels, w: &mut World) {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 18.0;
                 for (label, value) in &lines {
-                    ui.label(egui::RichText::new(*label).size(m.theme.small).color(m.theme.color("muted")));
+                    ui.label(egui::RichText::new(i18n::tr(*label)).size(m.theme.small).color(m.theme.color("muted")));
                     ui.label(egui::RichText::new(value).size(m.theme.ui).color(m.theme.color("text")));
                 }
             });
@@ -585,7 +602,7 @@ fn list(p: &mut Panels, w: &mut World) {
                 } else {
                     "Manual Sort: pick its new place."
                 };
-                ui.label(egui::RichText::new(hint).size(m.theme.small).color(m.theme.color("gold")));
+                ui.label(egui::RichText::new(i18n::tr(hint)).size(m.theme.small).color(m.theme.color("gold")));
             }
         }
         if ui.rect_contains_pointer(ui.max_rect()) {
