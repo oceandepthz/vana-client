@@ -539,6 +539,7 @@ pub fn party_panel(
     p: &mut Panels,
     id: &str,
     title: &str,
+    solo: bool,
     rows: &[PartyRow],
     pets: &[PetRow],
     small: bool,
@@ -551,7 +552,7 @@ pub fn party_panel(
     let (m, look) = (p.m, p.look());
     let full = id == "party";
     let row_h = if full { PARTY_ROW } else { ALLY_ROW };
-    let note = (title != "Solo").then(|| format!("{} / 6", rows.len()));
+    let note = (!solo).then(|| format!("{} / 6", rows.len()));
     // Margins, the title row (28, egui's 3 under it, our 6), the rest tick's strip, the rows 4 apart.
     let n = rows.len() as f32;
     let strip = if rest.is_some() { REST_H } else { 0.0 };
@@ -1161,7 +1162,8 @@ pub fn draw(p: &mut Panels, w: &mut World) {
     }
     let (party, allies) = party_rows(p.look(), w);
     // ptw0 ("Solo") while our party has no leader.
-    let title = if party.len() <= 1 && w.party.slots().leaders[0] == 0 { "Solo" } else { "Party" };
+    let solo = party.len() <= 1 && w.party.slots().leaders[0] == 0;
+    let title = super::super::i18n::tr(if solo { "Solo" } else { "Party" });
     let exp = exp_view(w, p.gu).filter(|_| !w.lua.hides("experience"));
     let pets: Vec<PetRow> = super::super::petrow::rows(w)
         .into_iter()
@@ -1176,7 +1178,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
         })
         .collect();
     let mut picked =
-        party_panel(p, "party", title, &party, &pets, small, super::super::resttick::shown(w), exp.as_ref());
+        party_panel(p, "party", title, solo, &party, &pets, small, super::super::resttick::shown(w), exp.as_ref());
     // The frame's top, under the experience bar's strip.
     let frame = p
         .this
@@ -1200,7 +1202,8 @@ pub fn draw(p: &mut Panels, w: &mut World) {
     }
     for (id, rows) in ["alliance1", "alliance2"].into_iter().zip(&allies) {
         if let Some(rows) = rows {
-            picked = picked.or(party_panel(p, id, "Alliance", rows, &[], small, None, None));
+            picked =
+                picked.or(party_panel(p, id, super::super::i18n::tr("Alliance"), false, rows, &[], small, None, None));
         }
     }
     match picked {
@@ -1226,12 +1229,12 @@ pub fn draw(p: &mut Panels, w: &mut World) {
     if let Some((total, left)) = w.cast_bar {
         let f = if total > 0.0 { ((total - left) / total).clamp(0.0, 1.0) } else { 1.0 };
         let text = if w.cast_event { super::super::magic::bar_clock(left) } else { format!("{}%", (f * 100.0) as u32) };
-        cast_panel(p, "cast", "Casting", f, &text);
+        cast_panel(p, "cast", super::super::i18n::tr("Casting"), f, &text);
     }
     // The event timer (eventtim; ours: a gauge of the time gone).
     if let Some((total, left)) = w.event_timer {
         let f = if total > 0.0 { ((total - left) / total).clamp(0.0, 1.0) } else { 1.0 };
-        cast_panel(p, "event timer", "Time", f, &super::super::magic::bar_clock(left));
+        cast_panel(p, "event timer", super::super::i18n::tr("Time"), f, &super::super::magic::bar_clock(left));
     }
     // The 0x075 countdown (cnttime; ours: a gauge of the time gone, the time in retail's colour and pulse).
     if let Some((f, text, _, argb)) = objective::countdown(w) {
@@ -1245,7 +1248,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                 "cast",
                 Rect::from_min_max(pos2(r.min.x, r.max.y - BAR), r.max),
                 f,
-                ("Time Left", m.theme.color("text")),
+                (super::super::i18n::tr("Time Left"), m.theme.color("text")),
                 (&text, c),
             );
         });

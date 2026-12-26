@@ -796,7 +796,12 @@ fn creator_panel(p: &mut Panels, gu: &GameUi, c: &Page, out: &mut creator::Point
     let small = |t: &str, colour: Color32| egui::RichText::new(t).size(m.theme.small).color(colour);
     p.panel_at(
         "creator",
-        Some(Title { icon: Some("icons/party"), text: "Create Character", note: note.as_deref(), name: false }),
+        Some(Title {
+            icon: Some("icons/party"),
+            text: super::super::i18n::tr("Create Character"),
+            note: note.as_deref(),
+            name: false,
+        }),
         W + 44.0,
         at,
         |ui| {
@@ -816,10 +821,10 @@ fn creator_panel(p: &mut Panels, gu: &GameUi, c: &Page, out: &mut creator::Point
                 if typing {
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
-                        if button(ui, m, "Random", 140.0, false, !live) {
+                        if button(ui, m, super::super::i18n::tr("Random"), 140.0, false, !live) {
                             out.random = true;
                         }
-                        if button(ui, m, "OK", 140.0, true, !live || v.name.is_empty()) {
+                        if button(ui, m, super::super::i18n::tr("OK"), 140.0, true, !live || v.name.is_empty()) {
                             out.enter = true;
                         }
                     });
@@ -923,13 +928,16 @@ fn creator_prompts(p: &mut Panels, gu: &GameUi, c: &Page, out: &mut creator::Poi
         });
     } else if let Some((text, yes)) = &c.confirm {
         let caption = |k: u16, d: &str| {
-            gu.child_caption("menu    ptc6yesn", k).filter(|c| !c.is_empty()).unwrap_or_else(|| d.to_string())
+            gu.child_caption("menu    ptc6yesn", k)
+                .filter(|c| !c.is_empty())
+                .map(|c| super::super::i18n::tr(&c).to_string())
+                .unwrap_or_else(|| d.to_string())
         };
         p.panel_at("creator prompt", None, 460.0, low, |ui| {
             ui.label(egui::RichText::new(text).size(m.theme.ui).color(m.theme.color("text")));
             ui.add_space(10.0);
             ui.horizontal(|ui| {
-                for (child, d) in [(true, "Yes"), (false, "No")] {
+                for (child, d) in [(true, super::super::i18n::tr("Yes")), (false, super::super::i18n::tr("No"))] {
                     let (r, resp) = ui.allocate_exact_size(vec2(130.0, 30.0), Sense::click());
                     let on = child == *yes;
                     let face = if on {
@@ -1009,7 +1017,11 @@ fn from_bottom(m: &Modern, id: &str, width: f32, corner: egui::Pos2, right: bool
 fn list_panel(p: &mut Panels, gu: &GameUi, v: &View, out: &mut Pointer) {
     let m = p.m;
     let screen = p.ctx.content_rect();
-    let title = if v.deleting { gu.lobby_msg(8, 0x6a, "Delete Character") } else { "Select Character".to_string() };
+    let title = if v.deleting {
+        gu.lobby_msg(8, 0x6a, super::super::i18n::tr("Delete Character"))
+    } else {
+        super::super::i18n::tr("Select Character").to_string()
+    };
     let title = title.lines().next().unwrap_or_default().to_string();
     let (gap, width) = (screen.width() * 0.0121, W + 44.0);
     let bottom = screen.max.y - screen.height() * 0.05;
@@ -1071,7 +1083,9 @@ fn list_panel(p: &mut Panels, gu: &GameUi, v: &View, out: &mut Pointer) {
             // The Settings button, a stop under the list for the keys; lit while its options are open.
             if !v.deleting {
                 ui.add_space(6.0);
-                let label = gu.focus_text("menu    chfwin", 0)[1].clone().unwrap_or_else(|| "Settings".into());
+                let label = gu.focus_text("menu    chfwin", 0)[1]
+                    .clone()
+                    .unwrap_or_else(|| super::super::i18n::tr("Settings").into());
                 let s = kit::Btn { lit: v.options.is_some(), cursor: v.button, off: v.rows.is_empty() };
                 if kit::clicked(&kit::button(ui, m, &label, 200.0, s), s) && (focused || v.button) {
                     out.options = true;
@@ -1124,7 +1138,8 @@ fn windows(p: &mut Panels, gu: &GameUi, v: &View, out: &mut Pointer) {
         }
     };
     if let Some((rows, cur)) = &v.options {
-        let title = gu.focus_text("menu    chfwin", 0)[1].clone().unwrap_or_else(|| "Settings".into());
+        let title =
+            gu.focus_text("menu    chfwin", 0)[1].clone().unwrap_or_else(|| super::super::i18n::tr("Settings").into());
         let active = v.slots.is_none() && v.prompt.is_none() && v.ok.is_none();
         let mut got = Pointer::default();
         p.panel_at(
@@ -1150,9 +1165,12 @@ fn windows(p: &mut Panels, gu: &GameUi, v: &View, out: &mut Pointer) {
     let low = pos2(screen.center().x - 230.0, screen.height() * 0.62);
     if let Some((text, yes)) = &v.prompt {
         let caption = |k: u16, d: &str| {
-            gu.child_caption("menu    ptc6yesn", k).filter(|c| !c.is_empty()).unwrap_or_else(|| d.to_string())
+            gu.child_caption("menu    ptc6yesn", k)
+                .filter(|c| !c.is_empty())
+                .map(|c| super::super::i18n::tr(&c).to_string())
+                .unwrap_or_else(|| d.to_string())
         };
-        let (y, n) = (caption(1, "Yes"), caption(2, "No"));
+        let (y, n) = (caption(1, super::super::i18n::tr("Yes")), caption(2, super::super::i18n::tr("No")));
         let at = pos2(screen.center().x - 340.0, low.y);
         p.panel_at("select prompt", None, 680.0, at, |ui| {
             ui.add_space(6.0);

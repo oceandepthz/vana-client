@@ -4,7 +4,7 @@
 use crate::dat::DatIndex;
 use crate::dat::font::{Font, Quality, encode_sjis};
 use crate::dat::msg::{Messages, group_file};
-use crate::dat::ui::{LOBBY_US, SpriteLib, UiFile, WINDOW_STYLE_BASE, companions};
+use crate::dat::ui::{LOBBY_US, MENU_US, SpriteLib, UiFile, WINDOW_STYLE_BASE, companions_with};
 use crate::render::Gpu;
 use crate::render::mtext::{self, Face};
 use crate::render::screens::{self, HudState, LOBBY_CLEAR, TextSlot, TitleState};
@@ -28,6 +28,8 @@ const TEMP_KEEP: std::time::Duration = std::time::Duration::from_secs(30);
 
 pub struct GameUiData {
     lobby: UiFile,
+    /// 非英語メニュー DAT 読み込み時のキャプション抽出補助用 US DAT（フォントシート2枚のみ保持）。
+    caption_lobby: Option<UiFile>,
     style: SpriteLib,
     font: Font,
     /// Message group 0xe: menu help lines and prompts ("Log out?").
@@ -113,10 +115,24 @@ impl GameUiData {
     /// With the font quality of Config-tool 0036.
     pub fn load_with(index: &DatIndex, ffximain: &[u8], quality: Quality) -> Result<Self> {
         let parse = |id: u32| -> Result<UiFile> { UiFile::parse(&index.read(id)?) };
-        let mut lobby = parse(LOBBY_US)?;
-        for &c in companions(LOBBY_US) {
-            lobby.absorb(parse(c)?, true);
-        }
+        let lang = crate::dat::lang::files() as u8;
+        let load_pair = |lobby_id: u32, menu_id: u32| -> Result<UiFile> {
+            let mut ui = parse(lobby_id)?;
+            for c in companions_with(menu_id) {
+                ui.absorb(parse(c)?, true);
+            }
+            Ok(ui)
+        };
+        let want_menu = crate::dat::msg::slot_file(ffximain, lang, 0).unwrap_or(MENU_US);
+        let want_lobby = crate::dat::msg::slot_file(ffximain, lang, 1).unwrap_or(LOBBY_US);
+        let (mut lobby, loaded_lobby) = match load_pair(want_lobby, want_menu) {
+            Ok(ui) => (ui, want_lobby),
+            Err(e) if want_lobby != LOBBY_US || want_menu != MENU_US => {
+                log::warn!("menu DAT ({want_lobby}/{want_menu}) failed ({e:#}); falling back to US");
+                (load_pair(LOBBY_US, MENU_US)?, LOBBY_US)
+            }
+            Err(e) => return Err(e),
+        };
         match parse(crate::dat::ui::MAP_BACKDROP) {
             Ok(f) => lobby.absorb(f, true),
             Err(e) => log::warn!("map backdrop: {e:#}"),
@@ -125,22 +141,40 @@ impl GameUiData {
             Ok(f) => lobby.absorb(f, true),
             Err(e) => log::warn!("maze tabula windows: {e:#}"),
         }
-        // FUN_1011ad50 (non-Japanese clients, called by the dead windows' open): the window takes its frame sprite's
-        // bounds, framesus 65's 144 x 44 for "menu    dead".
-        for name in ["menu    dead", "menu    mp_dead"] {
-            let size = lobby.menu(name).and_then(|m| m.elements[0].refs.iter().find(|r| r.kind == 0)).and_then(|r| {
-                let s = lobby.lib(&r.lib)?.sprites.get(r.index as usize)?;
-                let w = s.cells.iter().flat_map(|c| c.corners.iter().map(|p| p[0])).max()?;
-                let h = s.cells.iter().flat_map(|c| c.corners.iter().map(|p| p[1])).max()?;
-                Some((w.max(0) as u16, h.max(0) as u16))
-            });
-            if let (Some((w, h)), Some(m)) = (size, lobby.menus.iter_mut().find(|m| m.name == name)) {
-                (m.elements[0].w, m.elements[0].h) = (w, h);
+        // FUN_1011ad50 (非日本語クライアントのみ、死亡ウィンドウ open 時にフレームスプライト寸法を適用)。
+        if lang != crate::dat::items::Lang::Ja as u8 {
+            for name in ["menu    dead", "menu    mp_dead"] {
+                let size =
+                    lobby.menu(name).and_then(|m| m.elements[0].refs.iter().find(|r| r.kind == 0)).and_then(|r| {
+                        let s = lobby.lib(&r.lib)?.sprites.get(r.index as usize)?;
+                        let w = s.cells.iter().flat_map(|c| c.corners.iter().map(|p| p[0])).max()?;
+                        let h = s.cells.iter().flat_map(|c| c.corners.iter().map(|p| p[1])).max()?;
+                        Some((w.max(0) as u16, h.max(0) as u16))
+                    });
+                if let (Some((w, h)), Some(m)) = (size, lobby.menus.iter_mut().find(|m| m.name == name)) {
+                    (m.elements[0].w, m.elements[0].h) = (w, h);
+                }
             }
         }
+        // 非英語 DAT では ASCII グリフシートによるキャプション抽出ができないため、US DAT のメタデータと
+        // 2枚のフォントシート画像のみ補助保持する。
+        let caption_lobby = (loaded_lobby != LOBBY_US)
+            .then(|| {
+                match parse(LOBBY_US).and_then(|mut us| {
+                    us.absorb(parse(MENU_US)?, true);
+                    us.images.retain(|k, _| k == "font    font" || k == "menu    menu2fon");
+                    Ok(us)
+                }) {
+                    Ok(us) => Some(us),
+                    Err(e) => {
+                        log::warn!("US caption fallback DAT failed: {e:#}");
+                        None
+                    }
+                }
+            })
+            .flatten();
         let style =
             parse(WINDOW_STYLE_BASE)?.libs.into_iter().next().context("window style file has no sprite library")?;
-        let lang = crate::dat::lang::files() as u8;
         let font = Font::load(index, ffximain, lang, quality)?;
         let t = crate::dat::tables::of(ffximain)?;
         let menu_msgs = group_file(ffximain, lang, 0x0e)
@@ -193,6 +227,7 @@ impl GameUiData {
         });
         Ok(Self {
             lobby,
+            caption_lobby,
             style,
             font,
             menu_msgs,
@@ -1801,32 +1836,40 @@ impl GameUi {
     /// A menu layout by name (window element first, then the children).
     /// A menu child's caption as text (its normal sprite's caption glyphs), for the modern layer's pages.
     pub fn child_caption(&self, menu: &str, child: u16) -> Option<String> {
-        let e = self.data.lobby.menu(menu)?.elements.iter().skip(1).find(|e| e.id == child)?;
-        let r = e.refs.iter().find(|r| r.kind == 0)?;
-        let s = self.data.lobby.lib(&r.lib)?.sprites.get(r.index as usize)?;
-        let runs = crate::render::ui::caption_runs(&self.data.lobby.images, &s.cells, 0.0, 0.0, 1.0, 1.0, 0x8080_8080)?;
-        Some(hyphens(&runs.into_iter().map(|r| r.2).collect::<Vec<_>>().join(" ")))
+        let extract = |ui: &UiFile| {
+            let e = ui.menu(menu)?.elements.iter().skip(1).find(|e| e.id == child)?;
+            let r = e.refs.iter().find(|r| r.kind == 0)?;
+            let s = ui.lib(&r.lib)?.sprites.get(r.index as usize)?;
+            let runs = crate::render::ui::caption_runs(&ui.images, &s.cells, 0.0, 0.0, 1.0, 1.0, 0x8080_8080)?;
+            Some(hyphens(&runs.into_iter().map(|r| r.2).collect::<Vec<_>>().join(" "))).filter(|t| !t.is_empty())
+        };
+        extract(&self.data.lobby).or_else(|| self.data.caption_lobby.as_ref().and_then(extract))
     }
 
     /// A sprite's caption as text (a skill's or a job's name sprite).
     pub fn sprite_caption(&self, lib: &str, index: usize) -> Option<String> {
-        let s = self.data.lobby.lib(lib)?.sprites.get(index)?;
-        let runs = crate::render::ui::caption_runs(&self.data.lobby.images, &s.cells, 0.0, 0.0, 1.0, 1.0, 0x8080_8080)?;
-        Some(hyphens(&runs.into_iter().map(|r| r.2).collect::<Vec<_>>().join(" "))).filter(|t| !t.is_empty())
+        let extract = |ui: &UiFile| {
+            let s = ui.lib(lib)?.sprites.get(index)?;
+            let runs = crate::render::ui::caption_runs(&ui.images, &s.cells, 0.0, 0.0, 1.0, 1.0, 0x8080_8080)?;
+            Some(hyphens(&runs.into_iter().map(|r| r.2).collect::<Vec<_>>().join(" "))).filter(|t| !t.is_empty())
+        };
+        extract(&self.data.lobby).or_else(|| self.data.caption_lobby.as_ref().and_then(extract))
     }
 
     /// A menu window's captions (its headings) with their places in it: (text, x, y).
     pub fn window_captions(&self, menu: &str) -> Vec<(String, f32, f32)> {
-        let Some(e) = self.data.lobby.menu(menu).and_then(|m| m.elements.first()) else { return Vec::new() };
-        e.refs
-            .iter()
-            .filter_map(|r| self.data.lobby.lib(&r.lib)?.sprites.get(r.index as usize))
-            .filter_map(|s| {
-                crate::render::ui::caption_runs(&self.data.lobby.images, &s.cells, 0.0, 0.0, 1.0, 1.0, 0x8080_8080)
-            })
-            .flatten()
-            .map(|(x, y, t, _)| (hyphens(&t), x, y))
-            .collect()
+        let extract = |ui: &UiFile| -> Vec<(String, f32, f32)> {
+            let Some(e) = ui.menu(menu).and_then(|m| m.elements.first()) else { return Vec::new() };
+            e.refs
+                .iter()
+                .filter_map(|r| ui.lib(&r.lib)?.sprites.get(r.index as usize))
+                .filter_map(|s| crate::render::ui::caption_runs(&ui.images, &s.cells, 0.0, 0.0, 1.0, 1.0, 0x8080_8080))
+                .flatten()
+                .map(|(x, y, t, _)| (hyphens(&t), x, y))
+                .collect()
+        };
+        let runs = extract(&self.data.lobby);
+        if !runs.is_empty() { runs } else { self.data.caption_lobby.as_ref().map_or_else(Vec::new, extract) }
     }
 
     /// A menu child's place in its window.
@@ -2285,12 +2328,24 @@ impl GameUi {
 
     /// A Config page caption in fontshp (see screens::push_label); returns the end x.
     pub fn label(&mut self, s: &str, x: f32, y: f32, tint: u32, shadow: bool) -> f32 {
+        // Classic モードで非 ASCII 文字（日本語など）が含まれる場合は Shift-JIS 対応のゲームフォントで描画する。
+        if self.batch.modern.is_none() && !s.is_ascii() {
+            let bgra = [tint as u8, (tint >> 8) as u8, (tint >> 16) as u8, (tint >> 24) as u8];
+            if shadow {
+                self.text(s, x + 1.0, y, 0, [0x10, 0x10, 0x10, bgra[3]]);
+            }
+            self.text(s, x, y - 1.0, 0, bgra);
+            return x + self.text_width(s);
+        }
         screens::push_label(&mut self.batch, &self.data.lobby, s, x, y, tint, shadow)
     }
 
     pub fn label_width(&self, s: &str) -> f32 {
         if self.batch.modern.is_some() {
             return mtext::width(s, Face::Bold, 13.0);
+        }
+        if !s.is_ascii() {
+            return self.text_width(s);
         }
         screens::label_width(s)
     }

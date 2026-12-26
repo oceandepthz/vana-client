@@ -93,7 +93,9 @@ fn top(w: &World) -> Vec<&'static Entry> {
 
 /// The top level's and Journal's rows (label, icon, opens a submenu), for modern-shot's row comparison.
 pub(super) fn sample() -> [Vec<(&'static str, &'static str, bool)>; 2] {
-    let rows = |l: &[Entry]| l.iter().map(|e| (e.label, e.icon, matches!(e.kind, Kind::Sub(_)))).collect();
+    let rows = |l: &[Entry]| {
+        l.iter().map(|e| (super::super::i18n::tr_static(e.label), e.icon, matches!(e.kind, Kind::Sub(_)))).collect()
+    };
     [rows(TOP), rows(JOURNAL)]
 }
 
@@ -109,10 +111,11 @@ pub struct CmdMenu {
 
 /// A row's label where the retail menu swaps it (FUN_10140070): Customization in Monstrosity.
 fn label(w: &World, e: &Entry) -> &'static str {
-    match e.kind {
+    let raw = match e.kind {
         Kind::Row(0, 2) if monstrosity::active(w) => "Customization",
         _ => e.label,
-    }
+    };
+    super::super::i18n::tr_static(raw)
 }
 
 fn disabled(w: &World, e: &Entry) -> bool {
@@ -182,11 +185,21 @@ pub fn bar_focus(w: &World) -> BarFocus {
     };
     match e.kind {
         Kind::Row(page, id) => BarFocus::Row(page, id),
-        Kind::Roe => {
-            BarFocus::Text("Records of Eminence", "View your Records of Eminence objectives and progress.".into())
+        Kind::Roe => BarFocus::Text(
+            super::super::i18n::tr_static("Records of Eminence"),
+            super::super::i18n::tr("View your Records of Eminence objectives and progress.").into(),
+        ),
+        Kind::Gm => {
+            BarFocus::Text(super::super::i18n::tr_static("Game Master"), super::super::i18n::gm_help(w.gm.level))
         }
-        Kind::Gm => BarFocus::Text("Game Master", format!("GM commands for your level ({}).", w.gm.level)),
-        Kind::Sub(s) => BarFocus::Text(e.label, s.iter().map(|r| label(w, r)).collect::<Vec<_>>().join(", ") + "."),
+        Kind::Sub(s) => {
+            let sep = super::super::i18n::t(", ", "、");
+            let end = super::super::i18n::t(".", "。");
+            BarFocus::Text(
+                super::super::i18n::tr_static(e.label),
+                format!("{}{end}", s.iter().map(|r| label(w, r)).collect::<Vec<_>>().join(sep)),
+            )
+        }
     }
 }
 
@@ -255,9 +268,14 @@ pub fn draw(p: &mut Panels, w: &mut World) {
     w.cmd.top = w.cmd.top.min(list_top.len() - 1);
     let c = w.cmd;
     let mut top_click = None;
-    let rect = p.panel("command", Some(Title { icon: None, text: "Menu", note: None, name: false }), 250.0, |ui| {
-        top_click = rows(ui, m, w, &list_top, c.sub.is_none().then_some(c.top), c.sub.map(|_| c.top), c.left);
-    });
+    let rect = p.panel(
+        "command",
+        Some(Title { icon: None, text: super::super::i18n::tr("Menu"), note: None, name: false }),
+        250.0,
+        |ui| {
+            top_click = rows(ui, m, w, &list_top, c.sub.is_none().then_some(c.top), c.sub.map(|_| c.top), c.left);
+        },
+    );
     let mut c = w.cmd;
     // A click takes a row (a category opens beside the menu); hovering only lights it.
     if let Some(k) = top_click {
@@ -284,7 +302,12 @@ pub fn draw(p: &mut Panels, w: &mut World) {
     let mut sub_click = None;
     p.panel_at(
         "command sub",
-        Some(Title { icon: Some(list_top[c.top].icon), text: list_top[c.top].label, note: None, name: false }),
+        Some(Title {
+            icon: Some(list_top[c.top].icon),
+            text: super::super::i18n::tr(list_top[c.top].label),
+            note: None,
+            name: false,
+        }),
         SUB_WIDTH,
         egui::pos2(x, r.min.y),
         |ui| {

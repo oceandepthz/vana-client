@@ -278,25 +278,27 @@ fn item_rows(w: &World, bag: u8, index: u8, id: u16, moving: bool) -> Option<Vec
     let direct = items_list(w)?;
     item_row(w, bag, index, id)?;
     if moving {
-        let mut rows: Vec<Row> =
-            destinations(w, index).into_iter().map(|(c, name)| (name.to_string(), Act::Move(c), true)).collect();
+        let mut rows: Vec<Row> = destinations(w, index)
+            .into_iter()
+            .map(|(c, name)| (super::super::i18n::tr(name).to_string(), Act::Move(c), true))
+            .collect();
         if rows.is_empty() {
-            rows.push(("No bag takes it here".into(), Act::Back, false));
+            rows.push((super::super::i18n::tr("No bag takes it here").into(), Act::Back, false));
         }
-        rows.push(("Back".into(), Act::Back, true));
+        rows.push((super::super::i18n::tr("Back").into(), Act::Back, true));
         return Some(rows);
     }
     let [can_use, can_drop] = gitems::iuse_states(w, bag, index, id);
     let bazaar = super::items::bazaar_price(w, bag, index).is_some();
     if direct {
-        return Some(vec![("Use".into(), Act::Use, can_use && !bazaar)]);
+        return Some(vec![(super::super::i18n::tr("Use").into(), Act::Use, can_use && !bazaar)]);
     }
     let movable = !bazaar && !w.inv.equip.contains(&Some((gitems::INVENTORY, index)));
     Some(vec![
-        ("Use".into(), Act::Use, can_use && !bazaar),
-        ("Drop".into(), Act::Drop, can_drop),
-        ("Sort".into(), Act::Sort, true),
-        ("Move to...".into(), Act::MoveTo, movable),
+        (super::super::i18n::tr("Use").into(), Act::Use, can_use && !bazaar),
+        (super::super::i18n::tr("Drop").into(), Act::Drop, can_drop),
+        (super::super::i18n::tr("Sort").into(), Act::Sort, true),
+        (super::super::i18n::tr("Move to...").into(), Act::MoveTo, movable),
     ])
 }
 
@@ -311,15 +313,15 @@ fn party_rows(w: &World, slot: usize) -> Option<(Option<String>, Vec<Row>)> {
     let (name, here) = member(w, slot)?;
     let me = slot == 0;
     let mut rows: Vec<Row> = vec![
-        ("Target".into(), Act::Target, here.is_some() && target::picks_allowed(w)),
-        ("Check".into(), Act::Check, here.is_some()),
+        (super::super::i18n::tr("Target").into(), Act::Target, here.is_some() && target::picks_allowed(w)),
+        (super::super::i18n::tr("Check").into(), Act::Check, here.is_some()),
     ];
     if !me {
-        rows.push(("Tell".into(), Act::Tell, !name.is_empty()));
+        rows.push((super::super::i18n::tr("Tell").into(), Act::Tell, !name.is_empty()));
     }
     // /focustarget takes our party's slots 1..5 (retail's party menu Focus).
     if (1..6).contains(&slot) {
-        rows.push(("Focus Target".into(), Act::Focus, true));
+        rows.push((super::super::i18n::tr("Focus Target").into(), Act::Focus, true));
     }
     Some((Some(name), rows))
 }
@@ -336,24 +338,24 @@ fn actor_rows(w: &World, id: u32) -> Option<(Option<String>, Vec<Row>)> {
     let name = super::super::colon_space(if name.is_empty() { &e.name } else { &name }).into_owned();
     let rows: Vec<Row> = if e.mob {
         vec![
-            ("Target".into(), Act::Target, pick),
-            ("Attack".into(), Act::Attack, e.hpp > 0),
-            ("Check".into(), Act::Check, true),
+            (super::super::i18n::tr("Target").into(), Act::Target, pick),
+            (super::super::i18n::tr("Attack").into(), Act::Attack, e.hpp > 0),
+            (super::super::i18n::tr("Check").into(), Act::Check, true),
         ]
     } else if player(e) {
         let in_party = w.party.members().any(|m| m.id == id);
         vec![
-            ("Target".into(), Act::Target, pick),
-            ("Check".into(), Act::Check, true),
-            ("Tell".into(), Act::Tell, !e.name.is_empty()),
-            ("Invite to Party".into(), Act::Invite, !in_party && !e.name.is_empty()),
-            ("Trade".into(), Act::Trade, true),
+            (super::super::i18n::tr("Target").into(), Act::Target, pick),
+            (super::super::i18n::tr("Check").into(), Act::Check, true),
+            (super::super::i18n::tr("Tell").into(), Act::Tell, !e.name.is_empty()),
+            (super::super::i18n::tr("Invite to Party").into(), Act::Invite, !in_party && !e.name.is_empty()),
+            (super::super::i18n::tr("Trade").into(), Act::Trade, true),
         ]
     } else {
         vec![
-            ("Talk".into(), Act::Talk, pick),
-            ("Target".into(), Act::Target, pick),
-            ("Trade".into(), Act::Trade, id >> 24 != 0),
+            (super::super::i18n::tr("Talk").into(), Act::Talk, pick),
+            (super::super::i18n::tr("Target").into(), Act::Target, pick),
+            (super::super::i18n::tr("Trade").into(), Act::Trade, id >> 24 != 0),
         ]
     };
     Some(((!name.is_empty()).then_some(name), rows))

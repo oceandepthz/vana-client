@@ -75,6 +75,7 @@ const PAGES: [(&str, &str, &[Item]); 14] = [
         &[
             Head("Look"),
             Ours("Interface"),
+            Ours("Language"),
             Ours("Theme"),
             Ours("Interface Size"),
             Ours("Panel Opacity"),
@@ -360,32 +361,52 @@ fn matches(q: &str, name: &str, help: &str) -> bool {
     if q.is_empty() {
         return false;
     }
-    name.to_lowercase().contains(&q)
-        || (q.chars().count() >= 3
-            && help.to_lowercase().split(|c: char| !c.is_alphanumeric()).any(|w| w.starts_with(&q)))
+    if name.to_lowercase().contains(&q) {
+        return true;
+    }
+    if !q.is_ascii() {
+        return q.chars().count() >= 2 && help.to_lowercase().contains(&q);
+    }
+    q.chars().count() >= 3 && help.to_lowercase().split(|c: char| !c.is_alphanumeric()).any(|w| w.starts_with(&q))
+}
+
+/// 英語原文と指定言語での翻訳後テキストの両方で検索一致を判定する。
+fn matches_for(lang: crate::dat::items::Lang, q: &str, name: &str, help: &str) -> bool {
+    matches(q, name, help)
+        || (lang == crate::dat::items::Lang::Ja
+            && matches(q, super::super::i18n::tr_for(lang, name), super::super::i18n::tr_for(lang, help)))
 }
 
 /// The search's hits over every page, (page, line): a setting whose name or help matches, or every setting under a
 /// heading that does. Retail's words need the game's layouts (`gu`; none offscreen).
-fn find_hits(gu: Option<&GameUi>, c: &ConfigUi, v: &Values, s: Option<&SettingsUi>, q: &str) -> Vec<(usize, usize)> {
+fn find_hits_for(
+    lang: crate::dat::items::Lang,
+    gu: Option<&GameUi>,
+    c: &ConfigUi,
+    v: &Values,
+    s: Option<&SettingsUi>,
+    q: &str,
+) -> Vec<(usize, usize)> {
     let mut out = Vec::new();
     for (p, page) in PAGES.iter().enumerate() {
         let mut head = false;
         for (i, &item) in page.2.iter().enumerate() {
             let hit = match item {
                 Head(h) => {
-                    head = matches(q, h, "");
+                    head = matches_for(lang, q, h, "");
                     continue;
                 }
                 Retail(menu, child) => match (gu, shape_of(menu, child)) {
                     (Some(gu), Some(sh)) => {
                         let t = texts(gu, c, v, std::slice::from_ref(&sh));
-                        matches(q, &t.heads[0], &t.helps[0])
+                        matches_for(lang, q, &t.heads[0], &t.helps[0])
                     }
                     _ => false,
                 },
-                Ours(label) => s.and_then(|s| s.item(label)).is_some_and(|(_, help)| matches(q, label, &help)),
-                Open(sub) => matches(q, SUBS[sub].0, SUBS[sub].2),
+                Ours(label) => {
+                    s.and_then(|s| s.item(label)).is_some_and(|(_, help)| matches_for(lang, q, label, &help))
+                }
+                Open(sub) => matches_for(lang, q, SUBS[sub].0, SUBS[sub].2),
             };
             if hit || head {
                 out.push((p, i));
@@ -393,6 +414,10 @@ fn find_hits(gu: Option<&GameUi>, c: &ConfigUi, v: &Values, s: Option<&SettingsU
         }
     }
     out
+}
+
+fn find_hits(gu: Option<&GameUi>, c: &ConfigUi, v: &Values, s: Option<&SettingsUi>, q: &str) -> Vec<(usize, usize)> {
+    find_hits_for(crate::dat::lang::client(), gu, c, v, s, q)
 }
 
 /// The search's hits brought up to date with its text.
@@ -589,7 +614,7 @@ fn topic_page(
     let (mut k, mut ret, mut hover) = (0usize, 0usize, None);
     for (i, l) in all.iter().enumerate() {
         if let Head(h) = l.item {
-            group_head(ui, m, h, i == 0);
+            group_head(ui, m, super::super::i18n::tr(h), i == 0);
             continue;
         }
         let on = focus == Some(k);
@@ -636,8 +661,8 @@ fn topic_page(
                 }
             },
             (_, _, Open(sub)) => {
-                kit::setting(ui, m, SUBS[sub].0, on, false, follow, |ui| {
-                    if kit::buttons(ui, m, &["Open"], on.then_some(0), 0, 0).is_some() {
+                kit::setting(ui, m, super::super::i18n::tr(SUBS[sub].0), on, false, follow, |ui| {
+                    if kit::buttons(ui, m, &[super::super::i18n::tr("Open")], on.then_some(0), 0, 0).is_some() {
                         *pick = Some(Pick::Press(k, 0));
                     }
                 })
@@ -679,11 +704,15 @@ impl Detail {
     /// No setting has the cursor: the page (or the search).
     fn page(name: &str, find: bool) -> Self {
         let text = if find {
-            "Pick a setting to see what it does. Escape clears the search."
+            super::super::i18n::tr("Pick a setting to see what it does. Escape clears the search.")
         } else {
-            "Pick a setting to see what it does."
+            super::super::i18n::tr("Pick a setting to see what it does.")
         };
-        Detail { name: if find { "Search".into() } else { name.into() }, text: text.into(), facts: Vec::new() }
+        Detail {
+            name: if find { super::super::i18n::tr("Search").into() } else { super::super::i18n::tr(name).into() },
+            text: text.into(),
+            facts: Vec::new(),
+        }
     }
 }
 
@@ -698,16 +727,19 @@ fn topic_detail(gu: Option<&GameUi>, c: &ConfigUi, v: &Values, all: &[Line], k: 
                 let name = match (&l.shape, &l.ours, l.item) {
                     (Some(sh), ..) => gu.map(|gu| heading(gu, sh)).unwrap_or_default(),
                     (_, Some((r, _)), _) => r.label.clone(),
-                    (_, _, Open(sub)) => SUBS[sub].0.to_string(),
+                    (_, _, Open(sub)) => super::super::i18n::tr(SUBS[sub].0).to_string(),
                     _ => String::new(),
                 };
                 let text = match gu {
                     Some(gu) => topic_help(gu, c, v, all, k),
                     None => topic_help_ours(all, k),
                 };
-                let mut facts = vec![("Retail", if retail { "Yes" } else { "No (Vana Client)" }.to_string())];
+                let mut facts = vec![(
+                    super::super::i18n::tr_static("Retail"),
+                    super::super::i18n::tr(if retail { "Yes" } else { "No (Vana Client)" }).to_string(),
+                )];
                 if find {
-                    facts.push(("Page", page.to_string()));
+                    facts.push((super::super::i18n::tr_static("Page"), super::super::i18n::tr(page).to_string()));
                 }
                 return Detail { name, text, facts };
             }
@@ -731,7 +763,7 @@ pub(super) fn details_scrolled(ui: &mut Ui, m: &super::Modern, d: &Detail, max: 
 fn detail_column(ui: &mut Ui, m: &super::Modern, d: &Detail, scroll: Option<(f32, &mut i32)>) {
     ui.vertical(|ui| {
         ui.set_width(DETAIL_W);
-        group_head(ui, m, "Details", true);
+        group_head(ui, m, super::super::i18n::tr("Details"), true);
         ui.add_space(4.0);
         let body = |ui: &mut Ui| {
             ui.label(egui::RichText::new(&d.name).size(m.theme.ui).color(m.theme.color("gold")));
@@ -782,13 +814,15 @@ fn find_bar(ui: &mut Ui, m: &super::Modern, find: Option<&str>, retail: bool, wi
             ui.painter().text(
                 pos2(r.min.x + 32.0, r.center().y),
                 Align2::LEFT_CENTER,
-                "Type to search",
+                super::super::i18n::tr("Type to search"),
                 font,
                 m.theme.color("muted"),
             );
         }
         ui.add_space(8.0);
-        clicked = kit::button(ui, m, "Retail only", 120.0, Btn { lit: retail, ..Default::default() }).clicked();
+        clicked =
+            kit::button(ui, m, super::super::i18n::tr("Retail only"), 120.0, Btn { lit: retail, ..Default::default() })
+                .clicked();
     });
     ui.add_space(6.0);
     clicked
@@ -797,9 +831,13 @@ fn find_bar(ui: &mut Ui, m: &super::Modern, find: Option<&str>, retail: bool, wi
 /// A topic page's keys, for the line at the bottom.
 fn topic_keys(find: bool) -> &'static str {
     if find {
-        "Up / Down: a setting. Left / Right: change it. Backspace: delete a letter. Escape: clear the search."
+        super::super::i18n::tr_static(
+            "Up / Down: a setting. Left / Right: change it. Backspace: delete a letter. Escape: clear the search.",
+        )
     } else {
-        "Up / Down: a setting. Left / Right: change it. Type to search. Ctrl+R: Retail only."
+        super::super::i18n::tr_static(
+            "Up / Down: a setting. Left / Right: change it. Type to search. Ctrl+R: Retail only.",
+        )
     }
 }
 
@@ -901,7 +939,7 @@ fn left_out(menu: &str, child: u16) -> bool {
 /// left, else the nearest above it (not the page's title band); else the control's help title.
 fn heading(gu: &GameUi, s: &Shape) -> String {
     if let Some(h) = override_of(s) {
-        return h.2.to_string();
+        return super::super::i18n::tr(h.2).to_string();
     }
     let name = full(s.menu);
     let Some((cx, cy)) = s.ctls.first().and_then(|c| gu.child_place(&name, c.0)) else { return String::new() };
@@ -919,10 +957,12 @@ fn heading(gu: &GameUi, s: &Shape) -> String {
             .filter(|(_, x, y)| *y > 12.0 && *y < cy && cy - *y < 34.0 && *x <= cx + 40.0)
             .max_by(|a, b| a.2.total_cmp(&b.2))
     };
-    left.or_else(above)
+    let raw = left
+        .or_else(above)
         .map(|h| h.0.clone())
         .or_else(|| gu.focus_text(&name, s.ctls[0].0)[1].clone())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    super::super::i18n::tr(&raw).to_string()
 }
 
 fn override_of(s: &Shape) -> Option<&'static (&'static str, u16, &'static str, &'static str)> {
@@ -993,14 +1033,15 @@ fn raw(shown: [u8; 3]) -> [u8; 3] {
 
 /// A cfilter / fxfilter / log state sprite's word.
 fn state_word(m: &super::Modern, gu: &GameUi, state: usize) -> String {
-    m.caption(gu, "menu    framesus", state).unwrap_or_else(|| {
+    let raw = m.caption(gu, "menu    framesus", state).unwrap_or_else(|| {
         match state {
             88 => "ON",
             83 | 137 => "Hold",
             _ => "OFF",
         }
         .into()
-    })
+    });
+    super::super::i18n::tr(&raw).to_string()
 }
 
 /// A native page's stops: a value per setting of options or a slider, a button for one that opens or does something.
@@ -1465,9 +1506,12 @@ const LABELS: [(&str, u16, &str); 2] = [("lobycwin", 5, "Newest"), ("lobycwin", 
 
 fn texts(gu: &GameUi, c: &ConfigUi, v: &Values, shapes: &[Shape]) -> Texts {
     let heads = shapes.iter().map(|s| heading(gu, s)).collect();
-    let label = |menu: &str, k: u16, ctl: Ctl| match LABELS.iter().find(|l| l.0 == menu && l.1 == k) {
-        Some(l) => l.2.to_string(),
-        None => gu.child_caption(&full(menu), k).unwrap_or_else(|| fallback(ctl)),
+    let label = |menu: &str, k: u16, ctl: Ctl| {
+        let raw = match LABELS.iter().find(|l| l.0 == menu && l.1 == k) {
+            Some(l) => l.2.to_string(),
+            None => gu.child_caption(&full(menu), k).unwrap_or_else(|| fallback(ctl)),
+        };
+        super::super::i18n::tr(&raw).to_string()
     };
     let labels = shapes.iter().map(|s| s.ctls.iter().map(|(k, ctl)| label(s.menu, *k, *ctl)).collect()).collect();
     let helps = shapes
@@ -1476,7 +1520,11 @@ fn texts(gu: &GameUi, c: &ConfigUi, v: &Values, shapes: &[Shape]) -> Texts {
             let held = s.ctls.iter().position(|(_, ctl)| holds(c, v, *ctl)).unwrap_or(0);
             let opt =
                 s.ctls.get(held).and_then(|(k, _)| gu.focus_text(&full(s.menu), *k)[0].clone()).unwrap_or_default();
-            override_of(s).map(|h| h.3).filter(|h| !h.is_empty()).map(str::to_string).unwrap_or(opt)
+            override_of(s)
+                .map(|h| h.3)
+                .filter(|h| !h.is_empty())
+                .map(|h| super::super::i18n::tr(h).to_string())
+                .unwrap_or(opt)
         })
         .collect();
     Texts { heads, labels, helps }
@@ -1497,7 +1545,7 @@ fn entry_list(ui: &mut Ui, m: &super::Modern, labels: &[&str], entry: usize, ope
             ui.painter().text(
                 pos2(r.min.x + 24.0, r.center().y),
                 Align2::LEFT_CENTER,
-                *label,
+                super::super::i18n::tr(label),
                 FontId::proportional(m.theme.ui),
                 m.theme.color("text"),
             );
@@ -1739,9 +1787,16 @@ fn colour_rows(
         for (ch, name) in NAMES.iter().enumerate() {
             let k = i * 3 + ch;
             let shown = format!("{}%", steps[ch] * 100 / kit::STEPS);
-            if let (Some(x), _) =
-                kit::slider_setting(ui, m, name, focus == Some(k), follow, kit::STEPS + 1, steps[ch], &shown)
-            {
+            if let (Some(x), _) = kit::slider_setting(
+                ui,
+                m,
+                super::super::i18n::tr(name),
+                focus == Some(k),
+                follow,
+                kit::STEPS + 1,
+                steps[ch],
+                &shown,
+            ) {
                 let mut s = steps;
                 s[ch] = x;
                 *click = Some(Click::Hsv(i, s));
@@ -2266,7 +2321,7 @@ pub fn lobby(p: &mut Panels, c: &mut ConfigUi, v: &mut Values, s: Option<&mut Se
     let at = (screen.center() - size / 2.0).round();
     p.panel_at(
         "lobby config",
-        Some(Title { icon: Some("icons/config"), text: "Config", note: None, name: false }),
+        Some(Title { icon: Some("icons/config"), text: super::super::i18n::tr("Config"), note: None, name: false }),
         640.0,
         at,
         |ui| {
@@ -2504,7 +2559,7 @@ pub fn draw(p: &mut Panels, w: &mut World) {
             .clamp(PAGE_W, (p.ctx.content_rect().width() - 260.0).max(PAGE_W)),
         _ => PAGE_W,
     };
-    p.panel("window", Some(Title { icon: Some("icons/config"), text: "Settings", note: None, name: false }), NAV_W + 32.0 + page_w + 16.0 + DETAIL_W, |ui| {
+    p.panel("window", Some(Title { icon: Some("icons/config"), text: super::super::i18n::tr("Settings"), note: None, name: false }), NAV_W + 32.0 + page_w + 16.0 + DETAIL_W, |ui| {
         ui.horizontal_top(|ui| {
             // No page is lit while the hits of every page show.
             nav_list(ui, m, if find.is_some() { usize::MAX } else { entry }, open && c.m_sub.is_none(), &mut click);
@@ -2521,22 +2576,25 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                 // ring reaches 3 px out, its edge a pixel more.
                 ui.add_space(6.0);
                 if let Some(yes) = ask {
-                    let q = gu.group_b(0x8f).unwrap_or_else(|| "Reset keyboard assignment to default?".into());
-                    if let Some(a) = kit::yes_no(ui, m, &q, ["Yes", "No"], yes, m.theme.small) {
+                    let q = gu
+                        .group_b(0x8f)
+                        .unwrap_or_else(|| super::super::i18n::tr("Reset keyboard assignment to default?").into());
+                    if let Some(a) = kit::yes_no(ui, m, &q, [super::super::i18n::tr("Yes"), super::super::i18n::tr("No")], yes, m.theme.small) {
                         click = Some(Click::Reset(a));
                     }
                     return;
                 }
                 if let Some(name) = keys {
                     keys_page(ui, m, gu, v, name, c.m_key_row, follow, &mut click);
-                    help = "Up / Down: a function. Press a key to give it that key; its key again takes it off. Escape: back.".into();
+                    help = super::super::i18n::tr("Up / Down: a function. Press a key to give it that key; its key again takes it off. Escape: back.").into();
                     return;
                 }
                 // A page opened from another: its name and the way back.
                 if let Some(k) = c.m_sub {
-                    let title = SUBS[k].0.to_string();
+                    let title = super::super::i18n::tr(SUBS[k].0).to_string();
                     ui.horizontal(|ui| {
-                        if kit::button(ui, m, "\u{2039} Back", 80.0, Btn::default()).clicked() {
+                        let back = format!("\u{2039} {}", super::super::i18n::tr("Back"));
+                        if kit::button(ui, m, &back, 80.0, Btn::default()).clicked() {
                             click = Some(Click::Back);
                         }
                         ui.add_space(8.0);
@@ -2548,18 +2606,18 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                 match page {
                     // Controller is a button: the page only says what it opens.
                     Entry::Topic if PAGES[entry].1 == CONTROLLER && find.is_none() => {
-                        ui.label(egui::RichText::new("Button assignments, the gamepad options and the stick dead zone are in the Controller window, Vana Client's copy of the retail Gamepad Config tool.").size(m.theme.small).color(m.theme.color("text")));
+                        ui.label(egui::RichText::new(super::super::i18n::tr("Button assignments, the gamepad options and the stick dead zone are in the Controller window, Vana Client's copy of the retail Gamepad Config tool.")).size(m.theme.small).color(m.theme.color("text")));
                         ui.add_space(8.0);
                         let b = Btn { cursor: true, ..Default::default() };
-                        if kit::clicked(&kit::button(ui, m, "Open Controller Window \u{203a}", 0.0, b), b) {
+                        if kit::clicked(&kit::button(ui, m, super::super::i18n::tr("Open Controller Window \u{203a}"), 0.0, b), b) {
                             click = Some(Click::Entry(entry));
                         }
-                        detail = Detail { name: CONTROLLER.into(), text: "Opens the Controller window: press a button on the pad to give it to a function, as retail's Gamepad Config tool does.".into(), facts: vec![("Retail", "Config > Gamepad starts the Gamepad Config tool".into())] };
-                        help = "Enter: open the Controller window. Escape: close.".into();
+                        detail = Detail { name: super::super::i18n::tr(CONTROLLER).into(), text: super::super::i18n::tr("Opens the Controller window: press a button on the pad to give it to a function, as retail's Gamepad Config tool does.").into(), facts: vec![(super::super::i18n::tr_static("Retail"), "Config > Gamepad starts the Gamepad Config tool".into())] };
+                        help = super::super::i18n::tr("Enter: open the Controller window. Escape: close.").into();
                     }
                     // Mods is a button too: the page sums up what is installed.
                     Entry::Topic if PAGES[entry].1 == MODS && find.is_none() => {
-                        ui.label(egui::RichText::new("Lua mods and DAT packs are managed in the Mods window: each mod's settings, commands and permissions, our standard mods to install, and the DAT packs.").size(m.theme.small).color(m.theme.color("text")));
+                        ui.label(egui::RichText::new(super::super::i18n::tr("Lua mods and DAT packs are managed in the Mods window: each mod's settings, commands and permissions, our standard mods to install, and the DAT packs.")).size(m.theme.small).color(m.theme.color("text")));
                         ui.add_space(8.0);
                         for (name, value) in mods_summary(w.settings.as_ref()) {
                             ui.horizontal(|ui| {
@@ -2569,16 +2627,16 @@ pub fn draw(p: &mut Panels, w: &mut World) {
                         }
                         ui.add_space(8.0);
                         let b = Btn { cursor: true, ..Default::default() };
-                        if kit::clicked(&kit::button(ui, m, "Open Mods Window \u{203a}", 0.0, b), b) {
+                        if kit::clicked(&kit::button(ui, m, super::super::i18n::tr("Open Mods Window \u{203a}"), 0.0, b), b) {
                             click = Some(Click::Entry(entry));
                         }
-                        detail = Detail { name: MODS.into(), text: "Opens the Mods window. Also /lua mods.".into(), facts: vec![("Retail", "No (Vana Client)".into())] };
-                        help = "Enter: open the Mods window (also /lua mods). Escape: close.".into();
+                        detail = Detail { name: super::super::i18n::tr(MODS).into(), text: super::super::i18n::tr("Opens the Mods window. Also /lua mods.").into(), facts: vec![(super::super::i18n::tr_static("Retail"), super::super::i18n::tr("No (Vana Client)").into())] };
+                        help = super::super::i18n::tr("Enter: open the Mods window (also /lua mods). Escape: close.").into();
                     }
                     Entry::Topic => {
                         let focus = (open && c.m_sub.is_none()).then_some(row);
                         if let (Some(f), true) = (find.as_ref(), all.is_empty()) {
-                            ui.label(egui::RichText::new(format!("Nothing matches \u{201c}{f}\u{201d}.")).size(m.theme.small).color(m.theme.color("muted")));
+                            ui.label(egui::RichText::new(super::super::i18n::nothing_matches(f)).size(m.theme.small).color(m.theme.color("muted")));
                         }
                         if let Some(b) = nr {
                             nr_click = browse_list(ui, m, b, "nr browse", open, follow);
@@ -2616,7 +2674,11 @@ pub fn draw(p: &mut Panels, w: &mut World) {
             }));
             });
             if let Some(k) = c.m_sub.filter(|_| keys.is_none()) {
-                detail = Detail { name: SUBS[k].0.into(), text: SUBS[k].2.into(), facts: vec![("Retail", "Yes".into())] };
+                detail = Detail {
+                    name: super::super::i18n::tr(SUBS[k].0).into(),
+                    text: super::super::i18n::tr(SUBS[k].2).into(),
+                    facts: vec![(super::super::i18n::tr_static("Retail"), super::super::i18n::tr("Yes").into())],
+                };
             }
             ui.add_space(16.0);
             details(ui, m, &detail);
@@ -2715,7 +2777,7 @@ pub fn sample(p: &mut Panels, s: &SettingsUi) {
     let all: Vec<Line> = view(&c, Some(s)).into_iter().filter(|l| l.shape.is_none()).collect();
     p.panel(
         "window",
-        Some(Title { icon: Some("icons/config"), text: "Settings", note: None, name: false }),
+        Some(Title { icon: Some("icons/config"), text: super::super::i18n::tr("Settings"), note: None, name: false }),
         NAV_W + 32.0 + PAGE_W + 16.0 + DETAIL_W,
         |ui| {
             ui.horizontal_top(|ui| {
@@ -2745,12 +2807,15 @@ fn mods_summary(s: Option<&SettingsUi>) -> Vec<(&'static str, String)> {
     let count = |lua: bool| {
         let all: Vec<bool> =
             s.s.mods.iter().filter(|m| s.lua_names.contains(&m.name) == lua).map(|m| m.enabled).collect();
-        format!("{} installed, {} on", all.len(), all.iter().filter(|e| **e).count())
+        super::super::i18n::mods_installed(all.len(), all.iter().filter(|e| **e).count())
     };
-    let mut out = vec![("Lua mods", count(true)), ("DAT packs", count(false))];
+    let mut out = vec![
+        (super::super::i18n::tr_static("Lua mods"), count(true)),
+        (super::super::i18n::tr_static("DAT packs"), count(false)),
+    ];
     if let Some(m) = s.mods_state().filter(|m| !m.loading()) {
         let n = m.standard().iter().filter(|e| e.1 == Some(true)).count();
-        out.push(("Updates", if n == 0 { "none".into() } else { format!("{n} waiting") }));
+        out.push((super::super::i18n::tr_static("Updates"), super::super::i18n::updates_waiting(n)));
     }
     out
 }
@@ -2765,7 +2830,7 @@ fn nav_list(ui: &mut Ui, m: &super::Modern, entry: usize, open: bool, click: &mu
         let mut group = "";
         for (k, (g, label, _)) in PAGES.iter().enumerate() {
             if *g != group {
-                group_head(ui, m, g, k == 0);
+                group_head(ui, m, super::super::i18n::tr(g), k == 0);
                 group = g;
             }
             let (r, resp) = ui.allocate_exact_size(vec2(NAV_W, 28.0), Sense::click());
@@ -2779,7 +2844,7 @@ fn nav_list(ui: &mut Ui, m: &super::Modern, entry: usize, open: bool, click: &mu
             ui.painter().text(
                 pos2(r.min.x + 16.0, r.center().y),
                 Align2::LEFT_CENTER,
-                *label,
+                super::super::i18n::tr(label),
                 FontId::proportional(m.theme.ui),
                 ink,
             );
@@ -3170,5 +3235,19 @@ mod tests {
         assert!(matches!(all[0].item, Head("Targeting")));
         assert!(!matches!(all.last().unwrap().item, Head(_)));
         assert!(all.iter().all(|l| !matches!(l.item, Ours(_))));
+    }
+
+    /// 日本語モードで日本語キーワードによる設定検索がヒットすることを確認する（グローバル LANG は変更しない）。
+    #[test]
+    fn search_japanese_keywords() {
+        let s = SettingsUi::open(&crate::config::Config::default(), [1920, 1080]);
+        let (c, v) = (ConfigUi::default(), Values::default());
+        let lang = crate::dat::items::Lang::Ja;
+        let hit_items = |q: &str| -> Vec<Item> {
+            find_hits_for(lang, None, &c, &v, Some(&s), q).into_iter().map(|(p, i)| PAGES[p].2[i]).collect()
+        };
+        assert!(hit_items("言語").contains(&Ours("Language")));
+        assert!(hit_items("影").contains(&Ours("Character Shadows")));
+        assert!(hit_items("解像度").contains(&Ours("Resolution")));
     }
 }

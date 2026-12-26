@@ -84,13 +84,13 @@ struct Drag {
 /// A panel's name for its label.
 pub(super) fn name(id: &str) -> String {
     if let Some(p) = PANELS.iter().find(|p| p.0 == id) {
-        return p.1.to_string();
+        return super::super::i18n::tr(p.1).to_string();
     }
     if let Some(p) = super::modes::PANELS.iter().find(|p| p.0 == id) {
-        return p.1.to_string();
+        return super::super::i18n::tr(p.1).to_string();
     }
     if id == "widescan" {
-        return "Wide Scan".to_string();
+        return super::super::i18n::tr("Wide Scan").to_string();
     }
     match id.strip_prefix("mod:").or_else(|| id.strip_prefix("hud:")) {
         Some(rest) => rest.replace(':', " / "),

@@ -63,25 +63,22 @@ pub(super) fn draw(p: &mut Panels, v: &TopView) {
     let right = sw - PAD - if net_up { NET + GAP } else { 0.0 };
     drawn.extend(boxed(p, "helpwind", (right - left).max(SIDE), alpha, |ui, r| {
         if v.shown {
-            legend(ui.painter(), m, r, "Help", true);
+            legend(ui.painter(), m, r, super::super::i18n::tr("Help"), true);
         }
         help(m, ctx, ui.painter(), r, v);
     }));
     if net_up {
         drawn.extend(boxed(p, "netstat", NET, alpha, |ui, r| {
             if alpha > 0.0 {
-                legend(ui.painter(), m, r, "Network", false);
+                legend(ui.painter(), m, r, super::super::i18n::tr("Network"), false);
             }
             network(ui.painter(), m, r, v);
-            let body = format!(
-                "Connection {}%: it falls while the server sends nothing.\nS {} / R {}: bytes sent and received a second.",
-                v.pct, v.sent, v.recv
-            );
+            let body = super::super::i18n::net_tooltip(v.pct, v.sent, v.recv);
             // Inert outside the editor: no window above it is the hover test there (layer_id_at skips it).
             let free = |at: Pos2| ctx.layer_id_at(at).is_none_or(|l| l.order == Order::Background);
             match ctx.input(|i| i.pointer.hover_pos()) {
-                _ if editing => m.tip(ui, r, "Network", &body),
-                Some(at) if r.contains(at) && free(at) => m.tip_at(ctx, at, "Network", &body),
+                _ if editing => m.tip(ui, r, super::super::i18n::tr("Network"), &body),
+                Some(at) if r.contains(at) && free(at) => m.tip_at(ctx, at, super::super::i18n::tr("Network"), &body),
                 _ => {}
             }
         }));
@@ -168,7 +165,7 @@ fn network(p: &Painter, m: &Modern, r: Rect, v: &TopView) {
         p.text(
             pos2(r.min.x + 44.0, r.center().y + 2.0),
             Align2::LEFT_CENTER,
-            "Help Desk reply",
+            super::super::i18n::tr("Help Desk reply"),
             FontId::proportional(SMALL),
             m.theme.color("gold"),
         );

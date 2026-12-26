@@ -37,6 +37,7 @@ is created on first save, and most options can be changed from the in-game Confi
 | `profile_port`, `irc_port` | `51220`, `51240` | The server's Friend List ports |
 | `game_dir` | `game` in the data folder | Folder that holds `FINAL FANTASY XI` |
 | `server_game_dirs` | empty | A game folder per server, for a server whose text ids follow another copy of the game files (the login form's Account window, Game files) |
+| `language` | `en` | クライアントおよびゲーム内テキストの表示言語（`ja`, `en`, `de`, `fr`）。Settings の `General`（Classic）または `Game > Interface`（Modern）からも変更可能（再起動後に反映）。 |
 | `client_version` | `30261006_0` | Version sent to the lobby; must be at least the server's `CLIENT_VER`. A patch applied to the game files (`vana-client update`) moves it up |
 | `frame_limit` | `300` | Frame limit in fps, `0` for unlimited |
 | `gpu` | empty | Graphics adapter by name; empty picks the high-performance one (the `WGPU_BACKEND` environment variable, e.g. `vulkan` or `gl`, picks the graphics API) |
