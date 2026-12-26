@@ -804,6 +804,28 @@ fn cjk_font() -> Option<Arc<FontData>> {
     .clone()
 }
 
+/// epaint の行中央寄せ配置における、フォント単体のベースライン指標 `(ascent + descent - leading) / (2 * upm)`。
+/// epaint (`text_layout.rs`) はフォールバックフォントのグリフを `ascent_f + 0.5 * (row_height_p - row_height_f)` に置くため、
+/// プライマリフォントとの差を `FontTweak::y_offset_factor` に与えるとベースラインが一致する。
+fn baseline_metric(bytes: &[u8], index: u32) -> Option<f32> {
+    use skrifa::MetadataProvider as _;
+    let m = skrifa::FontRef::from_index(bytes, index)
+        .ok()?
+        .metrics(skrifa::instance::Size::unscaled(), skrifa::instance::LocationRef::default());
+    if m.units_per_em == 0 {
+        return None;
+    }
+    Some(0.5 * (m.ascent + m.descent - m.leading) / m.units_per_em as f32)
+}
+
+/// プライマリフォント `primary` にフォールバックフォント `fallback` のベースラインを揃えるための `y_offset_factor`。
+fn fallback_y_offset_factor(primary: &FontData, fallback: &FontData) -> f32 {
+    match (baseline_metric(primary.bytes(), primary.index), baseline_metric(fallback.bytes(), fallback.index)) {
+        (Some(p), Some(f)) => p - f,
+        _ => 0.0,
+    }
+}
+
 /// The theme's faces (by default Fira Sans for the interface (egui's Proportional), Fira Sans SemiBold for titles
 /// (STRONG), Inter Bold Italic for the bars' labels and the party's names (LABEL), Inter SemiBold for names out of the
 /// zone (NAME), JetBrains Mono for logs (Monospace)); behind them for missing glyphs the JIS symbols (`SYMBOLS`), egui's
@@ -851,11 +873,26 @@ pub fn install_fonts_with(ctx: &Context, theme: &Theme, body: Option<(Vec<u8>, V
         defs.font_data.insert("body-strong".into(), Arc::new(FontData::from_owned(s)));
         (regular, strong) = ("body-regular".into(), "body-strong".into());
     }
+    let primary = defs.font_data.get(&regular).cloned();
+    // プライマリフォントと異なるメトリクスを持つ記号・CJK フォールバックのベースラインを揃える。
+    if let (Some(p), Some(sym)) = (&primary, defs.font_data.get(SYMBOLS).cloned()) {
+        let mut f = (*sym).clone();
+        f.tweak.y_offset_factor = fallback_y_offset_factor(p, &f);
+        defs.font_data.insert(SYMBOLS.to_string(), Arc::new(f));
+    }
     // The symbols face first behind every face: Fira Sans and JetBrains Mono lack the game's JIS symbols (U+266A, the
     // menu triangles, ...).
     let mut fallbacks = vec![SYMBOLS.to_string()];
     fallbacks.extend(defs.families.get(&FontFamily::Proportional).cloned().unwrap_or_default());
-    let cjk = cjk_font().map(|f| defs.font_data.insert("cjk".into(), f)).is_some();
+    let cjk = cjk_font()
+        .map(|base| {
+            let mut f = (*base).clone();
+            if let Some(p) = &primary {
+                f.tweak.y_offset_factor = fallback_y_offset_factor(p, &f);
+            }
+            defs.font_data.insert("cjk".into(), Arc::new(f));
+        })
+        .is_some();
     if cjk {
         fallbacks.push("cjk".into());
     }
@@ -1004,5 +1041,47 @@ mod tests {
         assert_eq!((w, h, rgba.len()), (128, 128, 128 * 128 * 4));
         assert!(rgba.chunks(4).any(|p| p[3] > 0));
         assert!(sprite_pixels("status/none").is_none());
+    }
+
+    /// 記号・CJK フォールバックの `y_offset_factor` がプライマリフォントのベースラインに一致することを検証する。
+    #[test]
+    fn fallback_baseline_alignment() {
+        use skrifa::MetadataProvider as _;
+
+        let metrics_of = |f: &FontData| {
+            let m = skrifa::FontRef::from_index(f.bytes(), f.index)
+                .unwrap()
+                .metrics(skrifa::instance::Size::unscaled(), skrifa::instance::LocationRef::default());
+            let upm = m.units_per_em as f32;
+            (m.ascent / upm, (m.ascent - m.descent + m.leading) / upm)
+        };
+
+        // 同一フォント同士では補正値が 0 になること
+        let fira = FontData::from_static(font("FiraSans-Regular").unwrap());
+        assert_eq!(fallback_y_offset_factor(&fira, &fira), 0.0);
+
+        let ctx = Context::default();
+        install_fonts(&ctx, &Theme::load());
+        for _ in 0..2 {
+            crate::client::egui_pass(&ctx, egui::RawInput::default(), |_| {});
+        }
+        let data = ctx.fonts(|f| f.definitions().font_data.clone());
+        let primary = data.get("FiraSans-Regular").unwrap();
+        let (ascent_p, row_height_p) = metrics_of(primary);
+
+        // SYMBOLS は必ず登録され、NotoSansCJKjp-Symbols は hhea.ascent=1160 のため負（上方向）補正になること
+        let sym = data.get(SYMBOLS).unwrap();
+        assert!(sym.tweak.y_offset_factor < 0.0, "SYMBOLS y_offset_factor={}", sym.tweak.y_offset_factor);
+
+        for name in [SYMBOLS, "cjk"] {
+            let Some(fb) = data.get(name) else { continue };
+            let (ascent_f, row_height_f) = metrics_of(fb);
+            let aligned = ascent_f + 0.5 * (row_height_p - row_height_f) + fb.tweak.y_offset_factor;
+            assert!(
+                (aligned - ascent_p).abs() < 1e-5,
+                "{name}: aligned={aligned} ascent_p={ascent_p} factor={}",
+                fb.tweak.y_offset_factor
+            );
+        }
     }
 }
