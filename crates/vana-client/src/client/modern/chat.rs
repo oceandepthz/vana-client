@@ -178,11 +178,11 @@ fn tabs(ui: &mut Ui, m: &Modern, alpha: f32, unread: &[u32; 11], hidden: &[Strin
     super::tabs::baseline(ui.painter(), m, Rect::from_min_max(row.min, pos2(end, row.min.y + super::tabs::H)), alpha);
     let widths: Vec<(usize, f32)> = (0..TABS.len())
         .filter(|&i| tab_shown(hidden, i))
-        .map(|i| (i, super::tabs::width(ui, i18n::tr(TABS[i].0), &font, 56.0)))
+        .map(|i| (i, super::tabs::width(ui, TABS[i].0, &font, 56.0)))
         .collect();
     let mut open_tab = None;
     for (i, w) in fitting(&widths, tab as usize, end - row.min.x) {
-        let name = i18n::tr(TABS[i].0);
+        let name = TABS[i].0;
         let r = Rect::from_min_size(pos2(x, row.min.y), vec2(w, super::tabs::H));
         x = r.max.x + 3.0;
         let resp = ui.interact(r, ui.scope_id().with(("chat tab", i)), Sense::click());
@@ -368,7 +368,7 @@ fn settings(
                                 ui.spacing_mut().item_spacing.x = 6.0;
                                 for &i in row {
                                     let shown = tab_shown(hidden, i);
-                                    if super::craft::button(ui, m, i18n::tr(TABS[i].0), 104.0, shown, false) {
+                                    if super::craft::button(ui, m, TABS[i].0, 104.0, shown, false) {
                                         if shown {
                                             hidden.push(TABS[i].0.to_string());
                                         } else {
@@ -536,11 +536,10 @@ fn input(ui: &mut Ui, m: &Modern, v: &InputView, t: f32, size: f32, r: Rect) {
     let font = FontId::proportional(size);
     // The channel as a tab on the line's top edge (it takes no click); the line keeps what was typed.
     let tf = FontId::proportional(m.theme.small);
-    let channel = i18n::tr(v.channel);
-    let tw = ui.fonts_mut(|f| f.layout_no_wrap(channel.to_string(), tf.clone(), Color32::WHITE).size().x);
+    let tw = ui.fonts_mut(|f| f.layout_no_wrap(v.channel.to_string(), tf.clone(), Color32::WHITE).size().x);
     let tab = Rect::from_min_size(pos2(r.min.x + 10.0, r.min.y - TAB_RISE), vec2(tw + 28.0, TAB_H));
     super::chrome::nine(ui.painter(), m, "controls/tab_active", tab, super::chrome::Scale::Stretch, Color32::WHITE);
-    ui.painter().text(tab.center() + vec2(0.0, 1.0), egui::Align2::CENTER_CENTER, channel, tf, m.theme.color("gold"));
+    ui.painter().text(tab.center() + vec2(0.0, 1.0), egui::Align2::CENTER_CENTER, v.channel, tf, m.theme.color("gold"));
     let p = ui.painter().with_clip_rect(r.shrink(4.0));
     let mut x = r.min.x + 12.0;
     // The mouse: a press puts the caret, a drag selects, a right click opens the menu (chatsel.rs).

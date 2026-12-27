@@ -1,12 +1,11 @@
 //! チャット・戦闘・アクション・魔法/アビリティリスト・お気に入り・コマンドパレットの日本語訳とフォーマット関数。
 
-use super::tr_for;
 use crate::dat::items::Lang;
 
 /// チャットタブが空のときに表示する案内文（指定言語版）。
 fn chat_empty_tab_for(lang: Lang, tab_name_en: &str) -> String {
     if lang == Lang::Ja {
-        format!("{} のメッセージはありません。「すべて」に全メッセージが表示されます。", tr_for(lang, tab_name_en))
+        format!("{tab_name_en} のメッセージはありません。「All」に全メッセージが表示されます。")
     } else {
         format!("No {tab_name_en} messages. All shows everything.")
     }
@@ -111,24 +110,16 @@ pub fn palette_item_note(n: u32) -> String {
 /// "Tell", "Attack", "Chat", "Battle", "Favourites", "Communication" 等）はそちらが優先される。
 pub(super) fn ja_str(en: &str) -> Option<&'static str> {
     Some(match en {
-        // チャットタブ・チャンネル
-        "All" => "すべて",
-        "Say" => "Say",
-        "Linkshell 2" => "リンクシェル2",
-        "Assist E" => "アシスト(E)",
-        "Assist J" => "アシスト(J)",
-        "Assist" => "アシスト",
+        // ステータス・ソーシャル等（チャットタブ側では i18n::tr を適用しない）
         "Unity" => "ユニティ",
-        "Shout" => "シャウト",
-        "Command" => "コマンド",
 
         // チャット設定 (modern/chat.rs)
         "Chat settings" => "チャット設定",
         "The font size, battle lines in All, their condensing, and which tabs show." => {
-            "文字サイズ、「すべて」タブへの戦闘ログ表示、ログのまとめ表示、表示タブを設定します。"
+            "文字サイズ、「All」タブへの戦闘ログ表示、ログのまとめ表示、表示タブを設定します。"
         }
         "Font Size" => "文字サイズ",
-        "Battle in All" => "すべてに戦闘表示",
+        "Battle in All" => "All に戦闘表示",
         "Shown" => "表示",
         "Hidden" => "非表示",
         "Condense" => "ログをまとめる",
@@ -221,19 +212,14 @@ pub(super) fn ja_str(en: &str) -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::tr_for;
     use super::*;
 
     #[test]
     fn ja_translates_chat_combat_and_lists() {
         let required = [
-            // チャットタブ・設定
-            "All",
-            "Linkshell 2",
-            "Assist E",
-            "Assist J",
+            // ステータス・ソーシャル等（チャット設定）
             "Unity",
-            "Shout",
-            "Command",
             "Chat settings",
             "Font Size",
             "Battle in All",
@@ -291,10 +277,17 @@ mod tests {
             assert_ne!(ja, key, "日本語訳が未登録: {key}");
             assert!(!ja.is_empty(), "日本語訳が空文字: {key}");
         }
-        // 意図的に英字のまま維持する用語
-        for kept in ["Say", "TP", "NPC"] {
+        // 意図的に英字のまま維持する用語（チャットタブ／チャンネル名含む）
+        for kept in ["All", "Say", "Linkshell 2", "Assist E", "Assist J", "Assist", "Shout", "Command", "TP", "NPC"] {
             assert_eq!(tr_for(Lang::Ja, kept), kept);
         }
+        // 他画面向け訳語・All 参照整合の確認
+        assert_eq!(tr_for(Lang::Ja, "Unity"), "ユニティ");
+        assert_eq!(tr_for(Lang::Ja, "Battle in All"), "All に戦闘表示");
+        assert!(
+            tr_for(Lang::Ja, "The font size, battle lines in All, their condensing, and which tabs show.")
+                .contains("「All」")
+        );
         // core_ja_str 優先キーの整合確認
         assert_eq!(tr_for(Lang::Ja, "Battle"), "バトル");
         assert_eq!(tr_for(Lang::Ja, "Tell"), "テル");
@@ -305,7 +298,7 @@ mod tests {
         assert_eq!(chat_empty_tab_for(Lang::En, "Party"), "No Party messages. All shows everything.");
         assert_eq!(
             chat_empty_tab_for(Lang::Ja, "Party"),
-            "パーティ のメッセージはありません。「すべて」に全メッセージが表示されます。"
+            "Party のメッセージはありません。「All」に全メッセージが表示されます。"
         );
         assert_eq!(chat_found_lines_for(Lang::En, 12), "12 lines");
         assert_eq!(chat_found_lines_for(Lang::Ja, 12), "12 件");
